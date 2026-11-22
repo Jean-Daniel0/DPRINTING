@@ -1,19 +1,11 @@
-// Maillage importé depuis le téléphone (tshirt.glb) : le fichier d'origine ne contient que des
-// positions, des normales et un unique matériau. On ajoute ici ce qui manque pour la plateforme :
-// unités en millimètres, découpage devant/dos, coordonnées d'impression (dpUv) et extensions des panneaux.
+// Maillage importé (tshirt.glb) : le fichier ne contient que la géométrie (sommets, normales, faces).
+// On ajoute ici ce qui manque pour la plateforme : découpage devant/dos, manches, col, coordonnées
+// d'impression (dpUv) et extensions des panneaux. La couleur est fournie par les matériaux du studio.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { MeshData, PanelMesh, TshirtModel, Vec3 } from '@dprinting/core';
 
 export const PHONE_TSHIRT_URL = '/models/tshirt.glb';
-
-/** Le fichier est en mètres (glTF) ; la scène travaille en millimètres. */
-const UNIT_TO_MM = 1000;
-
-/** Bas du col mesuré sur le fichier (mm) : origine des zones d'impression, devant et dos. */
-const NECK_BOTTOM = { front: 595, back: 670 };
-
-type PartId = 'body' | 'yoke' | 'sleeveLeft' | 'sleeveRight' | 'collar';
 
 type Source = {
   positions: Float32Array;
@@ -21,8 +13,11 @@ type Source = {
   indices: Uint32Array;
 };
 
-/** Découpe le maillage en pièces connexes (corps, empiècement, manches, col). */
-function components(indices: Uint32Array, count: number): { root: Int32Array; tris: Map<number, number[]> } {
+type Piece = { root: number; list: number[]; min: Vec3; max: Vec3; tris: number };
+
+/** Découpe le maillage en pièces connexes (panneaux, manches, col, ourlets). */
+function pieces(source: Source): Piece[] {
+  const count = source.positions.length / 3;
   const parent = new Int32Array(count);
   for (let i = 0; i < count; i++) parent[i] = i;
   const find = (x: number): number => {
@@ -32,45 +27,34 @@ function components(indices: Uint32Array, count: number): { root: Int32Array; tr
     }
     return x;
   };
-  const union = (a: number, b: number) => {
-    const ra = find(a), rb = find(b);
-    if (ra !== rb) parent[rb] = ra;
-  };
-  for (let t = 0; t < indices.length; t += 3) {
-    union(indices[t], indices[t + 1]);
-    union(indices[t + 1], indices[t + 2]);
+  for (let t = 0; t < source.indices.length; t += 3) {
+    const a = find(source.indices[t]);
+    const b = find(source.indices[t + 1]);
+    const c = find(source.indices[t + 2]);
+    if (b !== a) parent[b] = a;
+    if (c !== a) parent[c] = a;
   }
-  const tris = new Map<number, number[]>();
-  for (let t = 0; t < indices.length; t += 3) {
-    const root = find(indices[t]);
-    let list = tris.get(root);
-    if (!list) tris.set(root, (list = []));
-    list.push(indices[t], indices[t + 1], indices[t + 2]);
+  const grouped = new Map<number, number[]>();
+  for (let t = 0; t < source.indices.length; t += 3) {
+    const root = find(source.indices[t]);
+    let list = grouped.get(root);
+    if (!list) grouped.set(root, (list = []));
+    list.push(source.indices[t], source.indices[t + 1], source.indices[t + 2]);
   }
-  return { root: parent, tris };
-}
-
-function bounds(positions: Float32Array, tris: number[]): { min: Vec3; max: Vec3 } {
-  const min: Vec3 = [Infinity, Infinity, Infinity];
-  const max: Vec3 = [-Infinity, -Infinity, -Infinity];
-  for (const index of tris) {
-    for (let a = 0; a < 3; a++) {
-      const value = positions[index * 3 + a];
-      if (value < min[a]) min[a] = value;
-      if (value > max[a]) max[a] = value;
+  const out: Piece[] = [];
+  for (const [root, list] of grouped) {
+    const min: Vec3 = [Infinity, Infinity, Infinity];
+    const max: Vec3 = [-Infinity, -Infinity, -Infinity];
+    for (const index of list) {
+      for (let a = 0; a < 3; a++) {
+        const value = source.positions[index * 3 + a];
+        if (value < min[a]) min[a] = value;
+        if (value > max[a]) max[a] = value;
+      }
     }
+    out.push({ root, list, min, max, tris: list.length / 3 });
   }
-  return { min, max };
-}
-
-function classify(positions: Float32Array, tris: number[]): PartId {
-  const { min, max } = bounds(positions, tris);
-  const width = max[0] - min[0];
-  if (min[0] > 100) return 'sleeveLeft';
-  if (max[0] < -100) return 'sleeveRight';
-  if (min[1] > 550 && width < 250) return 'collar';
-  if (min[1] < 10) return 'body';
-  return 'yoke';
+  return out;
 }
 
 function emptyMesh(source: Source, tris: number[]): MeshData {
@@ -90,9 +74,8 @@ function emptyMesh(source: Source, tris: number[]): MeshData {
   };
 }
 
-/** Panneau devant/dos : u = x, v = distance sous le bas du col, comme le patron du projet. */
-function panel(source: Source, tris: number[], front: boolean): PanelMesh {
-  const yRef = front ? NECK_BOTTOM.front : NECK_BOTTOM.back;
+/** Panneau devant/dos : u = x, v = distance sous le bas du col (comme le patron du projet). */
+function panel(source: Source, tris: number[], yRef: number): PanelMesh {
   const used = new Set<number>(tris);
   const ext = { uMin: Infinity, uMax: -Infinity, vMin: Infinity, vMax: -Infinity };
   for (const index of used) {
@@ -126,7 +109,7 @@ function panel(source: Source, tris: number[], front: boolean): PanelMesh {
   };
 }
 
-/** Convertit la scène glTF du téléphone en modèle compatible avec le studio. */
+/** Convertit la scène glTF importée en modèle compatible avec le studio. */
 export function convertPhoneTshirt(root: THREE.Object3D): TshirtModel {
   root.updateMatrixWorld(true);
   const meshes: THREE.Mesh[] = [];
@@ -147,7 +130,7 @@ export function convertPhoneTshirt(root: THREE.Object3D): TshirtModel {
   const direction = new THREE.Vector3();
   const normalMatrix = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
   for (let i = 0; i < count; i++) {
-    point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).multiplyScalar(UNIT_TO_MM);
+    point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
     positions[i * 3] = point.x;
     positions[i * 3 + 1] = point.y;
     positions[i * 3 + 2] = point.z;
@@ -169,35 +152,9 @@ export function convertPhoneTshirt(root: THREE.Object3D): TshirtModel {
   }
 
   const source: Source = { positions, normals, indices };
-  const { tris } = components(indices, count);
+  const all = pieces(source);
 
-  const parts: Record<PartId, number[]> = {
-    body: [], yoke: [], sleeveLeft: [], sleeveRight: [], collar: [],
-  };
-  for (const [root, list] of tris) {
-    const id = classify(positions, list);
-    parts[id].push(...list);
-    // Le nom du composant n'est pas conservé par le fichier : on garde l'ordre des pièces via l'id.
-    void root;
-  }
-
-  // Corps + empiècement : le devant est la moitié z > 0, le dos la moitié z < 0 (couture sur les côtés).
-  const frontTris: number[] = [];
-  const backTris: number[] = [];
-  for (const list of [parts.body, parts.yoke]) {
-    for (let t = 0; t < list.length; t += 3) {
-      const z = (positions[list[t] * 3 + 2] + positions[list[t + 1] * 3 + 2] + positions[list[t + 2] * 3 + 2]) / 3;
-      if (z >= 0) frontTris.push(list[t], list[t + 1], list[t + 2]);
-      else backTris.push(list[t], list[t + 1], list[t + 2]);
-    }
-  }
-
-  const front = panel(source, frontTris, true);
-  const back = panel(source, backTris, false);
-  const sleeveLeft = emptyMesh(source, parts.sleeveLeft);
-  const sleeveRight = emptyMesh(source, parts.sleeveRight);
-  const collar = emptyMesh(source, parts.collar);
-
+  // Bornes globales (le fichier est déjà en millimètres, centré, posé sur y = 0).
   const min: Vec3 = [Infinity, Infinity, Infinity];
   const max: Vec3 = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < count; i++) {
@@ -207,11 +164,51 @@ export function convertPhoneTshirt(root: THREE.Object3D): TshirtModel {
       if (value > max[a]) max[a] = value;
     }
   }
+  const height = max[1] - min[1];
+  const width = max[0] - min[0];
 
-  return { front, back, sleeveLeft, sleeveRight, collar, bounds: { min, max } };
+  const sorted = [...all].sort((a, b) => b.tris - a.tris);
+  const bodyA = sorted[0];
+  const bodyB = sorted[1];
+  const frontPiece = bodyA.max[2] > bodyB.max[2] ? bodyA : bodyB;
+  const backPiece = frontPiece === bodyA ? bodyB : bodyA;
+
+  const sleeveLeft: number[] = [];
+  const sleeveRight: number[] = [];
+  const collar: number[] = [];
+  const trim: number[] = [];
+  for (const piece of sorted.slice(2)) {
+    if (piece.min[0] > 150) sleeveLeft.push(...piece.list);
+    else if (piece.max[0] < -150) sleeveRight.push(...piece.list);
+    else if (piece.min[1] > min[1] + height * 0.85) collar.push(...piece.list);
+    else trim.push(...piece.list);
+  }
+  // Ourlets et finitions : même tissu que les manches, sans impression.
+  sleeveLeft.push(...trim);
+
+  // Bas du col devant/dos, mesuré au centre : origine des zones d'impression.
+  const collarVertices = new Set<number>(collar);
+  const nearCenter = width * 0.05;
+  const neckFront: number[] = [];
+  const neckBack: number[] = [];
+  for (const index of collarVertices) {
+    if (Math.abs(positions[index * 3]) > nearCenter) continue;
+    (positions[index * 3 + 2] > 0 ? neckFront : neckBack).push(positions[index * 3 + 1]);
+  }
+  const yRefFront = neckFront.length ? Math.min(...neckFront) : min[1] + height * 0.92;
+  const yRefBack = neckBack.length ? Math.min(...neckBack) : min[1] + height * 0.95;
+
+  return {
+    front: panel(source, frontPiece.list, yRefFront),
+    back: panel(source, backPiece.list, yRefBack),
+    sleeveLeft: emptyMesh(source, sleeveLeft),
+    sleeveRight: emptyMesh(source, sleeveRight),
+    collar: emptyMesh(source, collar),
+    bounds: { min, max },
+  };
 }
 
-/** Charge le fichier du téléphone (chemin public) et le convertit. */
+/** Charge le fichier importé (chemin public) et le convertit. */
 export async function loadPhoneTshirt(url: string = PHONE_TSHIRT_URL): Promise<TshirtModel> {
   const gltf = await new GLTFLoader().loadAsync(url);
   return convertPhoneTshirt(gltf.scene);

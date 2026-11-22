@@ -276,15 +276,19 @@ export class TshirtScene {
     add(model.sleeveRight, this.sleeveMaterial);
     add(model.collar, this.collarMaterial);
     // Corps intérieur (le maillage devant/dos est ouvert sur les côtés) : un manchon sombre évite de voir à travers.
+    const depth = (model.bounds.max[2] - model.bounds.min[2]) / 2;
+    const depthRatio = Math.min(0.9, Math.max(0.3, (depth * 0.9) / 238));
     if (!this.inner) {
       const inner = new THREE.Mesh(
         new THREE.CylinderGeometry(238, 246, 648, 48, 1, true),
         new THREE.MeshStandardMaterial({ color: new THREE.Color('#2a2a2a'), roughness: 1, side: THREE.BackSide }),
       );
       inner.position.y = 324;
-      inner.scale.z = 0.44;
+      inner.scale.z = depthRatio;
       this.inner = inner;
       this.group.add(inner);
+    } else {
+      this.inner.scale.z = depthRatio;
     }
   }
 
@@ -372,7 +376,7 @@ export class TshirtScene {
     const tanV = Math.tan((FOV / 2) * (Math.PI / 180));
     const halfH = 372;
     // Largeur projetée du vêtement selon l'angle : le corps est large, les profils sont fins.
-    const halfW = 472 * Math.abs(Math.cos(this.azimuth)) + 128 * Math.abs(Math.sin(this.azimuth));
+    const halfW = 472 * Math.abs(Math.cos(this.azimuth)) + 180 * Math.abs(Math.sin(this.azimuth));
     const distV = halfH / tanV;
     const distH = halfW / (tanV * Math.max(0.3, aspect));
     const dist = Math.max(distV, distH) * 1.055;
