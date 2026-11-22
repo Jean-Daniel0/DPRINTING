@@ -1,8 +1,9 @@
 // Scène 3D maison : T-shirt procédural + impression projetée sur les coordonnées du tissu.
-// Aucune bibliothèque de mockup, aucun modèle importé : tout est généré par le code du projet.
+// Le maillage procédural sert de repli ; le fichier tshirt.glb du téléphone le remplace dès qu'il est chargé.
 import * as THREE from 'three';
 import { buildTshirt, luminance, type PreviewView, type PrintZone, type ProductDef, type TshirtModel } from '@dprinting/core';
 import { createContactShadow, createFabricMaps, createStudioEnvironment } from './fabric';
+import { loadPhoneTshirt } from './phoneTshirt';
 
 export type PrintPanel = {
   canvas: HTMLCanvasElement;
@@ -40,6 +41,12 @@ export class TshirtScene {
   private frontState = { zone: new THREE.Vector4(0, 0, 1, 1), panel: new THREE.Vector4(-1, 1, 0, 1), has: false };
   private backState = { zone: new THREE.Vector4(0, 0, 1, 1), panel: new THREE.Vector4(-1, 1, 0, 1), has: false };
   private shadow: THREE.Mesh;
+
+  /** Maillages du vêtement (reconstruits quand le fichier du téléphone arrive). */
+  private garment: THREE.Mesh[] = [];
+  private inner: THREE.Mesh | null = null;
+  /** Dernière demande d'impression : rejouée après le remplacement du maillage. */
+  private printRequest: { product: ProductDef; panels: Partial<Record<'front' | 'back', PrintPanel>> } | null = null;
 
   private dirty = true;
   private frame = 0;
@@ -117,6 +124,7 @@ export class TshirtScene {
     this.model = buildTshirt({ folds: true });
     this.buildMeshes();
     this.addLights();
+    void this.loadPhoneModel();
 
     const shadowTex = createContactShadow();
     const shadowGeo = new THREE.PlaneGeometry(1050, 560);
@@ -227,8 +235,27 @@ export class TshirtScene {
     };
   }
 
+  /** Remplace le maillage procédural par le fichier du téléphone dès qu'il est disponible. */
+  private async loadPhoneModel(): Promise<void> {
+    try {
+      const model = await loadPhoneTshirt();
+      if (this.disposed) return;
+      this.model = model;
+      this.buildMeshes();
+      if (this.printRequest) this.setPrint(this.printRequest.product, this.printRequest.panels);
+      this.dirty = true;
+    } catch (error) {
+      console.warn('[dprinting] modèle du téléphone indisponible — maillage procédural conservé', error);
+    }
+  }
+
   private buildMeshes(): void {
     const { model } = this;
+    for (const mesh of this.garment) {
+      this.group.remove(mesh);
+      mesh.geometry.dispose();
+    }
+    this.garment = [];
     const add = (data: TshirtModel['front'] | TshirtModel['sleeveLeft'], material: THREE.Material) => {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
@@ -240,6 +267,7 @@ export class TshirtScene {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.frustumCulled = false;
       this.group.add(mesh);
+      this.garment.push(mesh);
       return mesh;
     };
     add(model.front, this.frontMaterial);
@@ -248,13 +276,16 @@ export class TshirtScene {
     add(model.sleeveRight, this.sleeveMaterial);
     add(model.collar, this.collarMaterial);
     // Corps intérieur (le maillage devant/dos est ouvert sur les côtés) : un manchon sombre évite de voir à travers.
-    const inner = new THREE.Mesh(
-      new THREE.CylinderGeometry(238, 246, 648, 48, 1, true),
-      new THREE.MeshStandardMaterial({ color: new THREE.Color('#2a2a2a'), roughness: 1, side: THREE.BackSide }),
-    );
-    inner.position.y = 324;
-    inner.scale.z = 0.44;
-    this.group.add(inner);
+    if (!this.inner) {
+      const inner = new THREE.Mesh(
+        new THREE.CylinderGeometry(238, 246, 648, 48, 1, true),
+        new THREE.MeshStandardMaterial({ color: new THREE.Color('#2a2a2a'), roughness: 1, side: THREE.BackSide }),
+      );
+      inner.position.y = 324;
+      inner.scale.z = 0.44;
+      this.inner = inner;
+      this.group.add(inner);
+    }
   }
 
   private addLights(): void {
@@ -289,6 +320,7 @@ export class TshirtScene {
 
   /** Associe les zones réellement imprimées (une par panneau) et les rectangles physiques correspondants. */
   setPrint(product: ProductDef, panels: Partial<Record<'front' | 'back', PrintPanel>>): void {
+    this.printRequest = { product, panels };
     const apply = (
       zoneId: 'front' | 'back',
       texture: THREE.CanvasTexture,
