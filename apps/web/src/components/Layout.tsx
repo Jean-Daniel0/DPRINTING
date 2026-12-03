@@ -12,12 +12,8 @@ const NAV = [
 
 function Brand() {
   return (
-    <Link to="/" className="group inline-flex items-center gap-2.5" aria-label="DPRINTING — accueil">
-      <span className="grid h-9 w-9 place-items-center rounded-lg bg-ink-950 font-display text-xs tracking-tight text-gold transition group-hover:bg-cobalt group-hover:text-white">DP</span>
-      <span className="flex flex-col leading-none">
-        <span className="font-display text-lg uppercase tracking-[-0.02em]">DPRINTING</span>
-        <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.22em] text-ink-400">Print on demand</span>
-      </span>
+    <Link to="/" className="group inline-flex items-center" aria-label="DPRINTING — accueil">
+      <img src="/logo.png" alt="DPRINTING — Design, Imprimer, Recevoir" className="h-11 w-auto sm:h-12" width={1059} height={311} />
     </Link>
   );
 }
