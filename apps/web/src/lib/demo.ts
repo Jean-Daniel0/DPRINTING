@@ -15,8 +15,23 @@ export function useDemoLogo(): HTMLImageElement | null {
   return img;
 }
 
+type Placement = { cx: number; cy: number; w: number };
+// Placement du logo (fractions de la zone), d'après les exemples fournis : grand logo au centre de la poitrine sous le col,
+// petit logo sur la poitrine du polo, logo sur la face avant de la casquette et du bob.
+const PLACEMENT: Record<string, Placement> = {
+  hoodie: { cx: 0.5, cy: 0.44, w: 0.48 },
+  sweat: { cx: 0.5, cy: 0.42, w: 0.48 },
+  tshirt: { cx: 0.5, cy: 0.4, w: 0.46 },
+  polo: { cx: 0.66, cy: 0.19, w: 0.2 },
+  casquette: { cx: 0.5, cy: 0.33, w: 0.5 },
+  bob: { cx: 0.53, cy: 0.47, w: 0.34 },
+  short: { cx: 0.5, cy: 0.35, w: 0.45 },
+  body: { cx: 0.5, cy: 0.3, w: 0.5 },
+  sac: { cx: 0.5, cy: 0.5, w: 0.55 },
+};
+
 /** Un canevas par zone, à la proportion réelle de la zone ; sur un objet qui fait le tour, le logo reste dans la moitié visible. */
-export function demoDesigns(product: Pick<ProductDef, 'zones'>, logo: HTMLImageElement): Record<string, HTMLCanvasElement> {
+export function demoDesigns(product: Pick<ProductDef, 'id' | 'zones'>, logo: HTMLImageElement): Record<string, HTMLCanvasElement> {
   const out: Record<string, HTMLCanvasElement> = {};
   for (const zone of product.zones) {
     const ppm = Math.min(6, 1100 / zone.widthMm);
@@ -25,12 +40,11 @@ export function demoDesigns(product: Pick<ProductDef, 'zones'>, logo: HTMLImageE
     canvas.height = Math.round(zone.heightMm * ppm);
     const ctx = canvas.getContext('2d');
     if (!ctx) continue;
-    const maxW = canvas.width * (zone.wrap ? 0.3 : 0.5);
-    const maxH = canvas.height * (zone.wrap ? 0.7 : 0.45);
-    const k = Math.min(maxW / logo.width, maxH / logo.height);
-    const w = logo.width * k, h = logo.height * k;
+    const place = zone.wrap ? { cx: 0.5, cy: 0.5, w: 0.3 } : (PLACEMENT[product.id] ?? { cx: 0.5, cy: 0.5, w: 0.5 });
+    const w = canvas.width * place.w;
+    const h = w * (logo.height / logo.width);
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(logo, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+    ctx.drawImage(logo, canvas.width * place.cx - w / 2, canvas.height * place.cy - h / 2, w, h);
     out[zone.id] = canvas;
   }
   return out;

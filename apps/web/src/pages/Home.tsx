@@ -56,9 +56,6 @@ export function Home() {
       .catch((err: Error) => setError(err.message));
   }, []);
 
-  const [heroView, setHeroView] = useState<PreviewView>('face');
-  const heroProduct = products?.find(p => p.id === 'hoodie') ?? products?.[0] ?? null;
-  const heroDesigns = useMemo(() => (heroProduct && logo ? demoDesigns(heroProduct, logo) : undefined), [heroProduct, logo]);
   const categories = useMemo(() => ['Tout', ...Array.from(new Set((products ?? []).map(p => p.category)))], [products]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -94,7 +91,7 @@ export function Home() {
             </dl>
           </div>
           <div className="relative">
-            {heroProduct ? <MockupViewer product={heroProduct} view={heroView} onViewChange={setHeroView} designs={heroDesigns} className="aspect-[4/5] w-full shadow-lift sm:aspect-[5/5]" /> : <div className="aspect-[4/5] w-full rounded-3xl bg-[#efece5] sm:aspect-[5/5]" />}
+            <img src="/hero.webp" alt="Sweat à capuche blanc imprimé du logo DPRINTING" width={900} height={1600} className="aspect-[4/5] w-full rounded-3xl bg-black object-cover object-[50%_30%] shadow-lift" />
             <div className="absolute left-3 top-3 rounded-full border border-white/70 bg-white/85 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-700 shadow-soft backdrop-blur">
               Exemple de rendu
             </div>
