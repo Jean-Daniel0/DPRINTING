@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { PRODUCTS } from '@dprinting/core';
+import { CATALOG_REV, PRODUCTS } from '@dprinting/core';
 import type { AppConfig } from './config';
 
 export type Row = Record<string, unknown>;
@@ -115,12 +115,13 @@ export async function migrate(sql: Sql): Promise<void> {
 
 /** Insère les produits livrés avec le code s'ils n'existent pas encore. Les modifications admin sont préservées. */
 export async function seedProducts(sql: Sql): Promise<void> {
-  for (const product of Object.values(PRODUCTS)) {
+  for (const base of Object.values(PRODUCTS)) {
+    const product = { ...base, rev: CATALOG_REV };
     await sql.query(
       `insert into products (id, data, active) values ($1, $2::jsonb, $3)
        on conflict (id) do update set data = excluded.data, active = excluded.active, updated_at = now()
-       where products.data->'views' is null`, // ancien catalogue (avant les aperçus sur photo) : remplacé une seule fois
-      [product.id, JSON.stringify(product), product.active],
+       where coalesce((products.data->>'rev')::int, 0) < $4`, // catalogue d'une révision plus ancienne : remplacé une seule fois
+      [product.id, JSON.stringify(product), product.active, CATALOG_REV],
     );
   }
 }

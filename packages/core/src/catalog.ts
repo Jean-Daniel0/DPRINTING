@@ -49,6 +49,8 @@ export type ProductDef = {
   model: string;
   /** Vues de l'aperçu (face, dos) réellement disponibles pour ce produit. */
   views: ('face' | 'back')[];
+  /** Révision du catalogue d'origine : un produit enregistré avec une révision plus ancienne est remplacé au démarrage. */
+  rev?: number;
   active: boolean;
   materials: MaterialId[];
   defaultMaterial: MaterialId;
@@ -98,9 +100,9 @@ const pricingOf = (basePriceCents: number, sizes: boolean, perDm2Cents = 18): Pr
 });
 
 // Zones : impression sur toute la surface du produit (« all-over »). Les dimensions suivent la silhouette des photos d'aperçu.
-const sides = (w: number, h: number): PrintZone[] => [
+const sides = (w: number, h: number, back: [number, number] = [w, h]): PrintZone[] => [
   { id: 'front', label: 'Devant', widthMm: w, heightMm: h, panel: 'front', offsetTopMm: 0 },
-  { id: 'back', label: 'Dos', widthMm: w, heightMm: h, panel: 'back', offsetTopMm: 0 },
+  { id: 'back', label: 'Dos', widthMm: back[0], heightMm: back[1], panel: 'back', offsetTopMm: 0 },
 ];
 const single = (w: number, h: number, label: string, wrap = false): PrintZone[] => [
   { id: 'front', label, widthMm: w, heightMm: h, panel: 'front', offsetTopMm: 0, ...(wrap ? { wrap: true } : {}) },
@@ -134,7 +136,7 @@ export const SWEATSHIRT: ProductDef = {
   materials: ['polyester'],
   defaultMaterial: 'polyester',
   methods: SUBLIMATION_ONLY,
-  zones: sides(620, 700),
+  zones: sides(520, 570, [500, 610]),
   colors: WHITE_ONLY,
   sizes: GARMENT_SIZES,
   pricing: pricingOf(2290, true),
@@ -143,15 +145,15 @@ export const SWEATSHIRT: ProductDef = {
 export const HOODIE: ProductDef = {
   id: 'hoodie',
   name: 'Sweat à capuche',
-  description: 'Sweat à capuche blanc avec poche kangourou, en polyester pour sublimation. Impression sur le devant.',
+  description: 'Sweat à capuche blanc avec poche kangourou, en polyester pour sublimation. Impression sur toute la surface, devant et dos.',
   category: 'Vêtements',
   model: 'hoodie',
-  views: ['face'],
+  views: ['face', 'back'],
   active: true,
   materials: ['polyester'],
   defaultMaterial: 'polyester',
   methods: SUBLIMATION_ONLY,
-  zones: single(660, 700, 'Devant'),
+  zones: sides(510, 620, [520, 670]),
   colors: WHITE_ONLY,
   sizes: GARMENT_SIZES,
   pricing: pricingOf(2990, true),
@@ -208,8 +210,31 @@ export const BOTTLE: ProductDef = {
   pricing: pricingOf(1290, false),
 };
 
+const garment = (id: string, name: string, description: string, zones: PrintZone[], price: number, views: ('face' | 'back')[], sizes = true): ProductDef => ({
+  id, name, description, category: 'Vêtements', model: id, views, active: true,
+  materials: ['polyester'], defaultMaterial: 'polyester', methods: SUBLIMATION_ONLY, zones, colors: WHITE_ONLY,
+  sizes: sizes ? GARMENT_SIZES : [], pricing: pricingOf(price, sizes),
+});
+export const POLO = garment('polo', 'Polo', 'Polo blanc à col, en polyester pour sublimation. Impression sur le devant, col exclu.', single(480, 490, 'Devant'), 1590, ['face']);
+export const SHORT = garment('short', 'Short', 'Short de bain blanc à cordon, en polyester pour sublimation. Impression devant et dos.', sides(400, 410, [390, 410]), 1590, ['face', 'back']);
+export const BODY = garment('body', 'Body', 'Body blanc à fines bretelles, en polyester stretch pour sublimation. Impression devant et dos.', sides(260, 540, [220, 330]), 1890, ['face', 'back']);
+export const MUG: ProductDef = {
+  id: 'mug', name: 'Mug', description: 'Mug blanc en céramique, 330 ml, pour sublimation. Le motif fait le tour du mug.',
+  category: 'Accessoires', model: 'mug', views: ['face'], active: true,
+  materials: ['ceramic'], defaultMaterial: 'ceramic', methods: SUBLIMATION_ONLY,
+  zones: single(226, 94, 'Tour du mug', true), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(790, false),
+};
+export const BAG: ProductDef = {
+  id: 'sac', name: 'Sac cabas', description: 'Sac cabas blanc à anses en cordon. Impression sur toute la face visible.',
+  category: 'Accessoires', model: 'sac', views: ['face'], active: true,
+  materials: ['polyester'], defaultMaterial: 'polyester', methods: SUBLIMATION_ONLY,
+  zones: single(300, 340, 'Face du sac'), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(990, false),
+};
+
+export const CATALOG_REV = 2;
 export const PRODUCTS: Record<string, ProductDef> = {
-  tshirt: TSHIRT, sweat: SWEATSHIRT, hoodie: HOODIE, bob: BUCKET_HAT, casquette: CAP, gourde: BOTTLE,
+  tshirt: TSHIRT, sweat: SWEATSHIRT, hoodie: HOODIE, polo: POLO, short: SHORT, body: BODY,
+  bob: BUCKET_HAT, casquette: CAP, gourde: BOTTLE, mug: MUG, sac: BAG,
 };
 
 /** Luminosité perçue 0..1 d'une couleur #rrggbb. */

@@ -126,7 +126,7 @@ try {
     assert.ok(tshirt);
     assert.equal(tshirt.pricing.basePriceCents, TSHIRT.pricing.basePriceCents);
     const ids = json.products.map((p: Json) => p.id).sort();
-    assert.deepEqual(ids, ['bob', 'casquette', 'gourde', 'hoodie', 'sweat', 'tshirt']);
+    assert.deepEqual(ids, ['bob', 'body', 'casquette', 'gourde', 'hoodie', 'mug', 'polo', 'sac', 'short', 'sweat', 'tshirt']);
     assert.equal(tshirt.zones.length, 2);
     assert.equal(json.products.find((p: Json) => !p.active), undefined);
   });

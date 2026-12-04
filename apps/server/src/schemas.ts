@@ -90,6 +90,7 @@ export const productSchema = z.object({
   category: z.string().trim().min(1).max(60),
   model: slug,
   views: z.array(z.enum(['face', 'back'])).min(1).max(2),
+  rev: z.number().int().min(0).max(1000).optional(),
   active: z.boolean(),
   materials: z.array(materialEnum).min(1).max(4),
   defaultMaterial: materialEnum,

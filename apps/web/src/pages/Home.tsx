@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight, Box, Check, FileImage, Layers, Palette, Ruler, ShieldCheck, Sparkles, Truck,
+  ArrowRight, Box, Check, FileImage, Layers, Ruler, Search, ShieldCheck, Sparkles, Truck,
 } from 'lucide-react';
 import { PRINT_METHODS, formatMoney, type PreviewView, type ProductDef } from '@dprinting/core';
 import { api } from '../lib/api';
@@ -10,42 +10,9 @@ import { useTitle } from '../lib/useTitle';
 import { Container } from '../components/Layout';
 import { Badge, Button, Notice, SectionTitle, Spinner } from '../components/ui';
 import { MockupViewer } from '../components/MockupViewer';
+import { demoDesigns, useDemoLogo } from '../lib/demo';
 
-function makeDemoCanvas(): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1200;
-  canvas.height = 1400;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return canvas;
-  const g = ctx.createLinearGradient(0, 0, 1200, 1400);
-  g.addColorStop(0, '#0b3d91');
-  g.addColorStop(0.5, '#1ba0dc');
-  g.addColorStop(1, '#0b3d91');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 1200, 1400);
-  const blob = (x: number, y: number, r: number, color: string) => {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  };
-  blob(180, 240, 330, '#ff8a00');
-  blob(1050, 420, 260, '#e0188c');
-  blob(300, 1180, 360, '#e0188c');
-  blob(1020, 1230, 300, '#ff8a00');
-  blob(620, 700, 180, '#ffffff22');
-  ctx.fillStyle = '#ffffff';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '900 100px "Archivo Black", Inter, sans-serif';
-  ctx.fillText('DPRINTING', 600, 640);
-  ctx.font = '600 24px Inter, sans-serif';
-  ctx.letterSpacing = '5px';
-  ctx.fillText('DESIGN · IMPRIMER · RECEVOIR', 600, 730);
-  return canvas;
-}
-
-const ORDER = ['tshirt', 'sweat', 'hoodie', 'bob', 'casquette', 'gourde'];
+const ORDER = ['hoodie', 'sweat', 'tshirt', 'polo', 'short', 'body', 'mug', 'gourde', 'casquette', 'bob', 'sac'];
 
 const STEPS = [
   { n: '01', title: 'Composez votre design', text: 'Texte, formes et images sont placés sur toute la surface du produit. Les dimensions sont réelles, en millimètres, avec guides et aimantation.', icon: Ruler },
@@ -53,11 +20,41 @@ const STEPS = [
   { n: '03', title: 'Nous imprimons et livrons', text: 'Chaque zone devient un fichier d’impression aux dimensions exactes, contrôlé par le serveur avant fabrication par sublimation.', icon: FileImage },
 ];
 
+function ProductCard({ product, logo }: { product: ProductDef; logo: HTMLImageElement | null }) {
+  const price = fromPriceCents(product);
+  const designs = useMemo(() => (logo ? demoDesigns(product, logo) : undefined), [product, logo]);
+  const [view, setView] = useState<PreviewView>('face');
+  const hasBack = product.views.includes('back');
+  return (
+    <article
+      className="group flex flex-col overflow-hidden rounded-2xl border border-ink-200 bg-white transition hover:-translate-y-0.5 hover:shadow-lift"
+      onMouseEnter={() => hasBack && setView('back')}
+      onMouseLeave={() => setView('face')}
+    >
+      <Link to={`/produit/${product.id}`} aria-label={`Voir ${product.name}`} className="relative block">
+        <MockupViewer product={product} view={view} showControls={false} designs={designs} className="aspect-[4/5] w-full rounded-none" />
+        {hasBack ? <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-ink-600">Devant + dos</span> : null}
+      </Link>
+      <div className="flex flex-1 flex-col gap-2 p-3 sm:p-4">
+        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-400">{product.category}</p>
+        <h3 className="font-display text-base uppercase leading-tight tracking-tight sm:text-lg">{product.name}</h3>
+        <p className="font-display text-lg sm:text-xl">
+          <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-ink-400">Dès</span>
+          {price !== null ? formatMoney(price) : '—'}
+        </p>
+        <Link to={`/studio/${product.id}`} className="mt-auto pt-1"><Button size="sm" block>Personnaliser <ArrowRight size={15} /></Button></Link>
+      </div>
+    </article>
+  );
+}
+
 export function Home() {
   useTitle('Objets personnalisés par sublimation');
   const [products, setProducts] = useState<ProductDef[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [demoVersion, setDemoVersion] = useState(0);
+  const logo = useDemoLogo();
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('Tout');
 
   useEffect(() => {
     api.catalog()
@@ -65,20 +62,14 @@ export function Home() {
       .catch((err: Error) => setError(err.message));
   }, []);
 
-  useEffect(() => {
-    let alive = true;
-    document.fonts?.ready.then(() => { if (alive) setDemoVersion(v => v + 1); }).catch(() => undefined);
-    return () => { alive = false; };
-  }, []);
-
   const [heroView, setHeroView] = useState<PreviewView>('face');
-  // Motif de démonstration pour les deux faces du T-shirt (même canevas, étiré sur la zone).
-  const demoDesigns = useMemo(() => {
-    const canvas = makeDemoCanvas();
-    return { front: canvas, back: canvas };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [demoVersion]);
-  const heroProduct = products?.find(p => p.id === 'tshirt') ?? { id: 'tshirt', name: 'T-shirt', views: ['face', 'back'] as PreviewView[] };
+  const heroProduct = products?.find(p => p.id === 'hoodie') ?? products?.[0] ?? null;
+  const heroDesigns = useMemo(() => (heroProduct && logo ? demoDesigns(heroProduct, logo) : undefined), [heroProduct, logo]);
+  const categories = useMemo(() => ['Tout', ...Array.from(new Set((products ?? []).map(p => p.category)))], [products]);
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (products ?? []).filter(p => (category === 'Tout' || p.category === category) && (!q || `${p.name} ${p.description}`.toLowerCase().includes(q)));
+  }, [products, query, category]);
 
   return (
     <>
@@ -96,20 +87,20 @@ export function Home() {
               Sur vos objets.
             </h1>
             <p className="mt-6 max-w-xl text-base leading-relaxed text-ink-500 sm:text-lg">
-              T-shirts, sweats, casquettes, bobs et gourdes : composez votre motif, voyez-le sur le produit et recevez-le imprimé par sublimation, couleurs vives et durables.
+              Sweats, polos, mugs, gourdes, casquettes et bien plus : composez votre motif, voyez-le sur le produit et recevez-le imprimé par sublimation, couleurs vives et durables.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <Link to="/studio/tshirt"><Button size="lg">Ouvrir le studio <ArrowRight size={18} /></Button></Link>
+              <Link to="/studio/hoodie"><Button size="lg">Ouvrir le studio <ArrowRight size={18} /></Button></Link>
               <a href="#produits"><Button size="lg" variant="secondary">Voir les produits</Button></a>
             </div>
             <dl className="mt-9 grid max-w-lg grid-cols-3 gap-4 border-t border-ink-200 pt-5">
-              <div><dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Produits</dt><dd className="mt-1 font-condensed text-3xl leading-none">6</dd></div>
+              <div><dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Produits</dt><dd className="mt-1 font-condensed text-3xl leading-none">{products ? products.length : '—'}</dd></div>
               <div><dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Impression</dt><dd className="mt-1 font-condensed text-3xl leading-none">Intégrale</dd></div>
               <div><dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Précision</dt><dd className="mt-1 font-condensed text-3xl leading-none">1 mm</dd></div>
             </dl>
           </div>
           <div className="relative">
-            <MockupViewer product={heroProduct} view={heroView} onViewChange={setHeroView} designs={demoDesigns} version={demoVersion} className="aspect-[4/5] w-full shadow-lift sm:aspect-[5/5]" />
+            {heroProduct ? <MockupViewer product={heroProduct} view={heroView} onViewChange={setHeroView} designs={heroDesigns} className="aspect-[4/5] w-full shadow-lift sm:aspect-[5/5]" /> : <div className="aspect-[4/5] w-full rounded-3xl bg-[#efece5] sm:aspect-[5/5]" />}
             <div className="absolute left-3 top-3 rounded-full border border-white/70 bg-white/85 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-700 shadow-soft backdrop-blur">
               Exemple de rendu
             </div>
@@ -135,39 +126,42 @@ export function Home() {
       </Container>
 
       <Container className="py-8 sm:py-12" id="produits">
-        <SectionTitle eyebrow="Les produits" title="Six objets blancs, impression intégrale">
-          Tous nos produits sont blancs, prêts pour la sublimation. Choisissez-en un et couvrez-le de votre design.
+        <SectionTitle eyebrow="La boutique" title="Tous les objets à personnaliser">
+          Tous nos produits sont blancs, prêts pour la sublimation. Ouvrez-en un et couvrez-le de votre design : ici, le logo DPRINTING sert d’exemple.
         </SectionTitle>
-        <div className="mt-7">
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Catégories">
+            {categories.map(c => (
+              <button
+                key={c}
+                type="button"
+                role="tab"
+                aria-selected={category === c}
+                onClick={() => setCategory(c)}
+                className={`min-h-9 shrink-0 rounded-full border px-4 text-xs font-bold uppercase tracking-wider transition ${category === c ? 'border-ink-950 bg-ink-950 text-paper' : 'border-ink-200 bg-white text-ink-600 hover:border-ink-400'}`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+          <label className="relative block sm:w-72">
+            <span className="sr-only">Rechercher un produit</span>
+            <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400" />
+            <input
+              type="search"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              placeholder="Rechercher un produit"
+              className="h-10 w-full rounded-full border border-ink-200 bg-white pl-10 pr-4 text-sm outline-none focus:border-cobalt"
+            />
+          </label>
+        </div>
+        <div className="mt-6">
           {error ? <Notice tone="danger" title="Catalogue indisponible">{error}</Notice> : null}
           {!products && !error ? <div className="py-10"><Spinner label="Chargement du catalogue…" /></div> : null}
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {products?.map(product => {
-              const price = fromPriceCents(product);
-              return (
-                <article key={product.id} className="flex flex-col overflow-hidden rounded-3xl border border-ink-200 bg-white shadow-soft">
-                  <Link to={`/produit/${product.id}`} aria-label={`Voir ${product.name}`}>
-                    <MockupViewer product={product} view="face" showControls={false} className="aspect-[4/5] w-full rounded-none" />
-                  </Link>
-                  <div className="flex flex-1 flex-col justify-between gap-4 p-5">
-                    <div>
-                      <div className="flex items-start justify-between gap-3">
-                        <h3 className="font-display text-2xl uppercase tracking-tight">{product.name}</h3>
-                        <div className="shrink-0 text-right">
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Dès</p>
-                          <p className="font-display text-xl">{price !== null ? formatMoney(price) : '—'}</p>
-                        </div>
-                      </div>
-                      <p className="mt-2 text-sm leading-relaxed text-ink-500">{product.description}</p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <Link to={`/studio/${product.id}`}><Button>Personnaliser <ArrowRight size={17} /></Button></Link>
-                      <Link to={`/produit/${product.id}`}><Button variant="secondary">Détails</Button></Link>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
+          {products && shown.length === 0 ? <p className="py-10 text-center text-sm text-ink-500">Aucun produit ne correspond à votre recherche.</p> : null}
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+            {shown.map(product => <ProductCard key={product.id} product={product} logo={logo} />)}
           </div>
         </div>
       </Container>
@@ -224,7 +218,7 @@ export function Home() {
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <Link to="/studio/tshirt"><Button size="lg" variant="gold">Créer mon design <ArrowRight size={18} /></Button></Link>
+              <Link to="/studio/hoodie"><Button size="lg" variant="gold">Créer mon design <ArrowRight size={18} /></Button></Link>
               <Link to="/suivi"><Button size="lg" variant="ghost" className="border-white/20 text-paper hover:bg-white/10">Suivre une commande</Button></Link>
             </div>
           </div>
