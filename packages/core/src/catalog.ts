@@ -219,7 +219,7 @@ const garment = (id: string, name: string, description: string, zones: PrintZone
 });
 export const POLO = garment('polo', 'Polo', 'Polo blanc à col, en polyester pour sublimation. Impression devant et dos, col exclu.', sides(518, 634, [525, 680]), 1590, ['face', 'back']);
 export const SHORT = garment('short', 'Short', 'Short de bain blanc à cordon, en polyester pour sublimation. Impression devant et dos.', sides(400, 410, [390, 410]), 1590, ['face', 'back']);
-export const BODY = garment('body', 'Body', 'Body blanc à fines bretelles, en polyester stretch pour sublimation. Impression devant et dos.', sides(266, 533, [203, 510]), 1890, ['face', 'back']);
+export const BODY = garment('body', 'Body', 'Body blanc à fines bretelles, en polyester stretch pour sublimation. Impression devant et dos.', sides(265, 534, [200, 510]), 1890, ['face', 'back']);
 export const POLO_FEMME = garment('polo-femme', 'Polo femme', 'Polo blanc coupe femme, en polyester pour sublimation. Impression devant et dos, col exclu.', sides(492, 586, [538, 627]), 1590, ['face', 'back']);
 export const CHEMISE = garment('chemise', 'Chemise', 'Chemise blanche à manches longues, en polyester pour sublimation. Impression devant et dos, col exclu.', sides(524, 563, [467, 639]), 2190, ['face', 'back']);
 export const ROLLUP: ProductDef = {
@@ -242,7 +242,7 @@ export const BAG: ProductDef = {
   zones: single(300, 340, 'Face du sac'), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(990, false),
 };
 
-export const CATALOG_REV = 3;
+export const CATALOG_REV = 4;
 export const PRODUCTS: Record<string, ProductDef> = {
   tshirt: TSHIRT, sweat: SWEATSHIRT, hoodie: HOODIE, polo: POLO, 'polo-femme': POLO_FEMME, chemise: CHEMISE, short: SHORT, body: BODY,
   bob: BUCKET_HAT, casquette: CAP, gourde: BOTTLE, mug: MUG, sac: BAG, rollup: ROLLUP,

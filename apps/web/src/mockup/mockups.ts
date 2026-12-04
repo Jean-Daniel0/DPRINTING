@@ -211,26 +211,26 @@ export const MOCKUPS: Record<string, Partial<Record<'face' | 'back', MockupView>
     "face": {
       "photo": "/mockups/body-face.webp",
       "zone": "/mockups/body-face-zone.png",
-      "width": 528,
-      "height": 1100,
+      "width": 768,
+      "height": 1376,
       "bbox": [
-        98,
-        281,
-        393,
-        873
+        231,
+        352,
+        599,
+        1094
       ],
       "warp": "none"
     },
     "back": {
       "photo": "/mockups/body-back.webp",
       "zone": "/mockups/body-back-zone.png",
-      "width": 533,
-      "height": 1100,
+      "width": 768,
+      "height": 1376,
       "bbox": [
-        130,
-        271,
-        355,
-        838
+        266,
+        339,
+        544,
+        1048
       ],
       "warp": "none"
     }
