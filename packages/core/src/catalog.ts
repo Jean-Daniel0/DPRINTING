@@ -2,7 +2,7 @@
 import type { PricingRules } from './pricing';
 
 export type PrintMethodId = 'dtf' | 'dtg' | 'sublimation' | 'screen' | 'vinyl' | 'embroidery';
-export type MaterialId = 'cotton' | 'polyester' | 'blend' | 'ceramic';
+export type MaterialId = 'cotton' | 'polyester' | 'blend' | 'ceramic' | 'aluminium';
 
 export type PrintMethodInfo = {
   id: PrintMethodId;
@@ -20,7 +20,8 @@ export type PrintMethodInfo = {
 export const PRINT_METHODS: Record<PrintMethodId, PrintMethodInfo> = {
   dtf: { id: 'dtf', name: 'DTF', productionReady: true, minDpi: 300, transparency: true, fullColor: true },
   dtg: { id: 'dtg', name: 'DTG (impression directe)', productionReady: true, minDpi: 300, transparency: true, fullColor: true },
-  sublimation: { id: 'sublimation', name: 'Sublimation', productionReady: true, minDpi: 300, transparency: true, fullColor: true },
+  // 150 dpi : les impressions sublimées couvrent tout le produit (jusqu'à 60 × 70 cm), 300 dpi dépasserait la mémoire des téléphones
+  sublimation: { id: 'sublimation', name: 'Sublimation', productionReady: true, minDpi: 150, transparency: true, fullColor: true },
   screen: { id: 'screen', name: 'Sérigraphie', productionReady: false, statusNote: 'Préparation des films de séparation en cours de développement (Phase 5).', minDpi: 300, transparency: true, fullColor: false, maxColors: 6 },
   vinyl: { id: 'vinyl', name: 'Vinyle thermocollant', productionReady: false, statusNote: 'Découpe vectorielle en cours de développement (Phase 5).', minDpi: 200, transparency: true, fullColor: false, maxColors: 3 },
   embroidery: { id: 'embroidery', name: 'Broderie', productionReady: false, statusNote: 'Conversion en points de broderie (DST) en cours de développement (Phase 5).', minDpi: 200, transparency: true, fullColor: false, maxColors: 6 },
@@ -32,6 +33,8 @@ export type PrintZone = {
   widthMm: number;
   heightMm: number;
   panel: 'front' | 'back' | 'sleeveL' | 'sleeveR' | 'surface';
+  /** Le motif fait le tour de l'objet (gourde) : seule la moitié centrale est visible sur l'aperçu. */
+  wrap?: boolean;
   /** Distance (mm, mesurée sur le tissu) entre le bas du col et le haut de la zone imprimable. */
   offsetTopMm: number;
 };
@@ -43,7 +46,9 @@ export type ProductDef = {
   description: string;
   category: string;
   /** Modèle 3D procédural utilisé par le studio. Les produits qui partagent un modèle n'ont besoin d'aucun code. */
-  model: 'tshirt';
+  model: string;
+  /** Vues de l'aperçu (face, dos) réellement disponibles pour ce produit. */
+  views: ('face' | 'back')[];
   active: boolean;
   materials: MaterialId[];
   defaultMaterial: MaterialId;
@@ -59,60 +64,153 @@ export const MATERIAL_LABELS: Record<MaterialId, string> = {
   polyester: 'Polyester 100 %',
   blend: 'Mélange coton/polyester',
   ceramic: 'Céramique',
+  aluminium: 'Aluminium',
 };
 
-export const TSHIRT_COLORS: ColorOption[] = [
-  { id: 'white', name: 'Blanc', hex: '#f5f5f2' }, { id: 'black', name: 'Noir', hex: '#16181d' }, { id: 'navy', name: 'Bleu marine', hex: '#1b2a4a' },
-  { id: 'royal', name: 'Bleu roi', hex: '#1f4fb4' }, { id: 'red', name: 'Rouge', hex: '#c62828' }, { id: 'green', name: 'Vert', hex: '#1e7a4a' },
-  { id: 'yellow', name: 'Jaune', hex: '#f2c230' }, { id: 'orange', name: 'Orange', hex: '#e8731c' }, { id: 'pink', name: 'Rose', hex: '#e58fb3' },
-  { id: 'grey', name: 'Gris chiné', hex: '#9aa0a6' }, { id: 'sand', name: 'Sable', hex: '#d8c7a3' }, { id: 'purple', name: 'Violet', hex: '#6a3fa0' },
+// Sublimation : l'encre ne se voit que sur du blanc (ou très clair). Tous les produits sont donc proposés en blanc.
+export const WHITE_ONLY: ColorOption[] = [{ id: 'white', name: 'Blanc', hex: '#f5f5f2' }];
+export const TSHIRT_COLORS = WHITE_ONLY;
+
+const SUBLIMATION_ONLY = ['sublimation'] as PrintMethodId[];
+const GARMENT_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
+const GARMENT_SURCHARGE = { XS: 0, S: 0, M: 0, L: 100, XL: 200, '2XL': 300, '3XL': 400 };
+const TIERS = [
+  { minQty: 1, discountPct: 0 }, { minQty: 6, discountPct: 8 }, { minQty: 13, discountPct: 12 },
+  { minQty: 25, discountPct: 18 }, { minQty: 50, discountPct: 22 },
+];
+const pricingOf = (basePriceCents: number, sizes: boolean, perDm2Cents = 18): PricingRules => ({
+  currency: 'EUR',
+  basePriceCents,
+  sizeSurchargeCents: sizes ? GARMENT_SURCHARGE : {},
+  colorSurchargeCents: {},
+  methods: {
+    dtf: { setupCents: 0, baseCents: 180, perDm2Cents: 22 },
+    dtg: { setupCents: 0, baseCents: 250, perDm2Cents: 28 },
+    sublimation: { setupCents: 0, baseCents: 150, perDm2Cents },
+    screen: { setupCents: 1500, baseCents: 120, perDm2Cents: 15 },
+    vinyl: { setupCents: 300, baseCents: 100, perDm2Cents: 10 },
+    embroidery: { setupCents: 900, baseCents: 300, perDm2Cents: 40 },
+  },
+  tiers: TIERS,
+  minQty: 1,
+  maxQty: 500,
+  maxZones: 2,
+});
+
+// Zones : impression sur toute la surface du produit (« all-over »). Les dimensions suivent la silhouette des photos d'aperçu.
+const sides = (w: number, h: number): PrintZone[] => [
+  { id: 'front', label: 'Devant', widthMm: w, heightMm: h, panel: 'front', offsetTopMm: 0 },
+  { id: 'back', label: 'Dos', widthMm: w, heightMm: h, panel: 'back', offsetTopMm: 0 },
+];
+const single = (w: number, h: number, label: string, wrap = false): PrintZone[] => [
+  { id: 'front', label, widthMm: w, heightMm: h, panel: 'front', offsetTopMm: 0, ...(wrap ? { wrap: true } : {}) },
 ];
 
 export const TSHIRT: ProductDef = {
   id: 'tshirt',
   name: 'T-shirt',
-  description: 'T-shirt unisexe en jersey peigné, col rond renforcé, coupe droite. Personnalisable sur le devant et le dos.',
+  description: 'T-shirt blanc en polyester pour sublimation, col rond. Impression sur toute la surface, devant et dos.',
   category: 'Vêtements',
   model: 'tshirt',
+  views: ['face', 'back'],
   active: true,
-  materials: ['cotton', 'polyester', 'blend'],
-  defaultMaterial: 'cotton',
-  // Sérigraphie, vinyle et broderie restent au catalogue mais ne sont pas commandables tant que leur
-  // fichier de production spécifique n'est pas développé (Phase 5) : aucun bouton factice.
-  methods: ['dtf', 'dtg', 'sublimation', 'screen', 'vinyl', 'embroidery'],
-  zones: [
-    { id: 'front', label: 'Devant', widthMm: 300, heightMm: 400, panel: 'front', offsetTopMm: 70 },
-    { id: 'back', label: 'Dos', widthMm: 300, heightMm: 400, panel: 'back', offsetTopMm: 60 },
-  ],
-  colors: TSHIRT_COLORS,
-  sizes: ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'],
-  pricing: {
-    currency: 'EUR',
-    basePriceCents: 1190,
-    sizeSurchargeCents: { XS: 0, S: 0, M: 0, L: 100, XL: 200, '2XL': 300, '3XL': 400 },
-    colorSurchargeCents: {},
-    methods: {
-      dtf: { setupCents: 0, baseCents: 180, perDm2Cents: 22 },
-      dtg: { setupCents: 0, baseCents: 250, perDm2Cents: 28 },
-      sublimation: { setupCents: 0, baseCents: 150, perDm2Cents: 18 },
-      screen: { setupCents: 1500, baseCents: 120, perDm2Cents: 15 },
-      vinyl: { setupCents: 300, baseCents: 100, perDm2Cents: 10 },
-      embroidery: { setupCents: 900, baseCents: 300, perDm2Cents: 40 },
-    },
-    tiers: [
-      { minQty: 1, discountPct: 0 },
-      { minQty: 6, discountPct: 8 },
-      { minQty: 13, discountPct: 12 },
-      { minQty: 25, discountPct: 18 },
-      { minQty: 50, discountPct: 22 },
-    ],
-    minQty: 1,
-    maxQty: 500,
-    maxZones: 2,
-  },
+  materials: ['polyester'],
+  defaultMaterial: 'polyester',
+  methods: SUBLIMATION_ONLY,
+  zones: sides(600, 700),
+  colors: WHITE_ONLY,
+  sizes: GARMENT_SIZES,
+  pricing: pricingOf(1190, true),
 };
 
-export const PRODUCTS: Record<string, ProductDef> = { tshirt: TSHIRT };
+export const SWEATSHIRT: ProductDef = {
+  id: 'sweat',
+  name: 'Sweat',
+  description: 'Sweat col rond blanc en polyester pour sublimation. Impression sur toute la surface, devant et dos.',
+  category: 'Vêtements',
+  model: 'sweat',
+  views: ['face', 'back'],
+  active: true,
+  materials: ['polyester'],
+  defaultMaterial: 'polyester',
+  methods: SUBLIMATION_ONLY,
+  zones: sides(620, 700),
+  colors: WHITE_ONLY,
+  sizes: GARMENT_SIZES,
+  pricing: pricingOf(2290, true),
+};
+
+export const HOODIE: ProductDef = {
+  id: 'hoodie',
+  name: 'Sweat à capuche',
+  description: 'Sweat à capuche blanc avec poche kangourou, en polyester pour sublimation. Impression sur le devant.',
+  category: 'Vêtements',
+  model: 'hoodie',
+  views: ['face'],
+  active: true,
+  materials: ['polyester'],
+  defaultMaterial: 'polyester',
+  methods: SUBLIMATION_ONLY,
+  zones: single(660, 700, 'Devant'),
+  colors: WHITE_ONLY,
+  sizes: GARMENT_SIZES,
+  pricing: pricingOf(2990, true),
+};
+
+export const BUCKET_HAT: ProductDef = {
+  id: 'bob',
+  name: 'Bob',
+  description: 'Bob blanc en polyester pour sublimation. Impression sur toute la surface visible.',
+  category: 'Accessoires',
+  model: 'bob',
+  views: ['face'],
+  active: true,
+  materials: ['polyester'],
+  defaultMaterial: 'polyester',
+  methods: SUBLIMATION_ONLY,
+  zones: single(300, 290, 'Bob'),
+  colors: WHITE_ONLY,
+  sizes: [],
+  pricing: pricingOf(1190, false),
+};
+
+export const CAP: ProductDef = {
+  id: 'casquette',
+  name: 'Casquette',
+  description: 'Casquette trucker blanche (face en polyester, filet à l\'arrière) pour sublimation.',
+  category: 'Accessoires',
+  model: 'casquette',
+  views: ['face'],
+  active: true,
+  materials: ['polyester'],
+  defaultMaterial: 'polyester',
+  methods: SUBLIMATION_ONLY,
+  zones: single(200, 210, 'Casquette'),
+  colors: WHITE_ONLY,
+  sizes: [],
+  pricing: pricingOf(1090, false),
+};
+
+export const BOTTLE: ProductDef = {
+  id: 'gourde',
+  name: 'Gourde',
+  description: 'Gourde en aluminium blanche, 750 ml, mousqueton inclus. Le motif fait le tour de la gourde.',
+  category: 'Accessoires',
+  model: 'gourde',
+  views: ['face'],
+  active: true,
+  materials: ['aluminium'],
+  defaultMaterial: 'aluminium',
+  methods: SUBLIMATION_ONLY,
+  zones: single(230, 190, 'Tour de la gourde', true),
+  colors: WHITE_ONLY,
+  sizes: [],
+  pricing: pricingOf(1290, false),
+};
+
+export const PRODUCTS: Record<string, ProductDef> = {
+  tshirt: TSHIRT, sweat: SWEATSHIRT, hoodie: HOODIE, bob: BUCKET_HAT, casquette: CAP, gourde: BOTTLE,
+};
 
 /** Luminosité perçue 0..1 d'une couleur #rrggbb. */
 export function luminance(hex: string): number {
@@ -139,7 +237,7 @@ export function printMethodAvailability(product: ProductDef, material: MaterialI
     const info = PRINT_METHODS[method];
     const base = { orderable: info.productionReady, statusNote: info.statusNote };
     if (method === 'sublimation') {
-      if (material !== 'polyester') return { ...base, method, ok: false, reason: 'La sublimation exige un tissu 100 % polyester.' };
+      if (material !== 'polyester' && material !== 'aluminium' && material !== 'ceramic') return { ...base, method, ok: false, reason: 'La sublimation exige un tissu 100 % polyester ou un objet à revêtement spécial (céramique, aluminium).' };
       if (luminance(colorHex) < 0.8) return { ...base, method, ok: false, reason: 'La sublimation ne se voit que sur un tissu blanc ou très clair.' };
     }
     if (method === 'dtg' && material === 'polyester') return { ...base, method, ok: false, reason: "L'impression directe (DTG) convient au coton, pas au polyester." };

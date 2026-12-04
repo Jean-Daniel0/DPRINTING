@@ -4,13 +4,11 @@ import type { DesignDocument } from './document';
 import type { MaterialId, PrintMethodId, ProductDef } from './catalog';
 import type { QuoteResult } from './pricing';
 
-export const PREVIEW_VIEWS = ['face', 'back', 'left', 'right'] as const;
+export const PREVIEW_VIEWS = ['face', 'back'] as const;
 export type PreviewView = (typeof PREVIEW_VIEWS)[number];
 export const PREVIEW_LABELS: Record<PreviewView, string> = {
   face: 'Face',
   back: 'Dos',
-  left: 'Profil gauche',
-  right: 'Profil droit',
 };
 
 export type ApiError = { error: { code: string; message: string; details?: unknown } };
@@ -62,7 +60,7 @@ export type OrderItemPayload = {
   /** Couleur utilisée pour les aperçus 3D (les fichiers de production, eux, sont indépendants de la couleur). */
   previewColorId: string;
   /** Quatre aperçus commerciaux, un par vue fixe. Aucune autre vue n'est acceptée. */
-  previews: Record<PreviewView, string>;
+  previews: { face: string; back?: string };
   /** Un PNG de production par zone réellement imprimée (dimensions et DPI vérifiés par le serveur). */
   productionAssets: { zoneId: string; assetId: string }[];
 };

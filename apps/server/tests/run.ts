@@ -57,6 +57,19 @@ const config = loadConfig({
 const sql = await openDatabase(config);
 await migrate(sql);
 await seedProducts(sql);
+// Les tests d'intégration utilisent un T-shirt « généraliste » (toutes méthodes, matières et couleurs, zones 300 × 400 mm).
+// Le catalogue réel (sublimation seule) est vérifié séparément plus bas.
+const generalShirt = {
+  ...TSHIRT,
+  materials: ['cotton', 'polyester', 'blend'], defaultMaterial: 'cotton',
+  methods: ['dtf', 'dtg', 'sublimation', 'screen', 'vinyl', 'embroidery'],
+  zones: [
+    { id: 'front', label: 'Devant', widthMm: 300, heightMm: 400, panel: 'front', offsetTopMm: 70 },
+    { id: 'back', label: 'Dos', widthMm: 300, heightMm: 400, panel: 'back', offsetTopMm: 60 },
+  ],
+  colors: [{ id: 'white', name: 'Blanc', hex: '#f5f5f2' }, { id: 'black', name: 'Noir', hex: '#16181d' }, { id: 'navy', name: 'Bleu marine', hex: '#1b2a4a' }],
+};
+await sql.query(`update products set data = $1::jsonb where id = 'tshirt'`, [JSON.stringify(generalShirt)]);
 const storage = createStorage(config);
 await storage.ensureReady();
 const app = buildApp({ config, sql, storage });
@@ -112,6 +125,8 @@ try {
     const tshirt = json.products.find((p: Json) => p.id === 'tshirt');
     assert.ok(tshirt);
     assert.equal(tshirt.pricing.basePriceCents, TSHIRT.pricing.basePriceCents);
+    const ids = json.products.map((p: Json) => p.id).sort();
+    assert.deepEqual(ids, ['bob', 'casquette', 'gourde', 'hoodie', 'sweat', 'tshirt']);
     assert.equal(tshirt.zones.length, 2);
     assert.equal(json.products.find((p: Json) => !p.active), undefined);
   });
@@ -178,7 +193,7 @@ try {
   const previews: Record<string, string> = {};
   await t('aperçus : quatre vues fixes, PNG contrôlés', async () => {
     const img = png(1200, 1500, { dpi: 300 });
-    for (const view of ['face', 'back', 'left', 'right']) {
+    for (const view of ['face', 'back']) {
       const up = await upload({ kind: 'preview', view, designId }, img);
       assert.equal(up.status, 201, JSON.stringify(up.json));
       previews[view] = up.json.id;
@@ -229,7 +244,7 @@ try {
     assert.equal(order.items[0].quantity, 2);
     assert.equal(order.items[0].unitPriceCents, 1392);
     assert.equal(order.totalCents, 2784);
-    assert.equal(order.items[0].previews.length, 4);
+    assert.equal(order.items[0].previews.length, 2);
     assert.ok(order.items[0].previews.every((p: Json) => p.url.startsWith('http')));
     assert.equal(order.items[0].designDocument.version, 1);
     assert.equal(order.items[0].zones[0].productionAssetId, productionId);
@@ -333,6 +348,27 @@ try {
     assert.equal(tampered.status, 404);
     const expired = new URL(up.json.url); expired.searchParams.set('exp', '1');
     assert.equal((await fetch(base + expired.pathname + expired.search)).status, 404);
+  });
+
+  await t('produit à une seule vue (gourde) : commande avec le seul aperçu « face »', async () => {
+    const doc: Json = addLayer(emptyDocument('gourde', ['front']), 'front', makeShape('rect', 115, 95, 100));
+    doc.printMethod = 'sublimation';
+    const d = await call('/api/designs', { method: 'POST', body: { productId: 'gourde', document: doc } });
+    assert.equal(d.status, 201, JSON.stringify(d.json));
+    const gid = d.json.id;
+    const prev = await upload({ kind: 'preview', view: 'face', designId: gid }, png(1200, 1500, { dpi: 300 }));
+    assert.equal(prev.status, 201, JSON.stringify(prev.json));
+    const px = productionPixels(100, 100, 150);
+    const prod = await upload({ kind: 'production', designId: gid, zoneId: 'front', widthMm: '100', heightMm: '100', dpi: '150' }, png(px.width, px.height, { dpi: 150 }));
+    assert.equal(prod.status, 201, JSON.stringify(prod.json));
+    const body = {
+      customer: { firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com', phone: '+33612345678', addressLine1: '12 rue des Lilas', postalCode: '75011', city: 'Paris', country: 'France' },
+      items: [{ productId: 'gourde', printMethod: 'sublimation', material: 'aluminium', designId: gid, variants: [{ colorId: 'white', sizeId: null, quantity: 1 }], previewColorId: 'white', previews: { face: prev.json.id }, productionAssets: [{ zoneId: 'front', assetId: prod.json.id }] }],
+    };
+    const ok = await call('/api/orders', { method: 'POST', body });
+    assert.equal(ok.status, 201, JSON.stringify(ok.json));
+    const noPreview = structuredClone(body); delete (noPreview.items[0] as Json).previews.face;
+    assert.equal((await call('/api/orders', { method: 'POST', body: noPreview })).status, 400);
   });
 
   await t('routes inconnues et corps invalides', async () => {

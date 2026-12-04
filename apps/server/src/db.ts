@@ -118,7 +118,8 @@ export async function seedProducts(sql: Sql): Promise<void> {
   for (const product of Object.values(PRODUCTS)) {
     await sql.query(
       `insert into products (id, data, active) values ($1, $2::jsonb, $3)
-       on conflict (id) do nothing`,
+       on conflict (id) do update set data = excluded.data, active = excluded.active, updated_at = now()
+       where products.data->'views' is null`, // ancien catalogue (avant les aperçus sur photo) : remplacé une seule fois
       [product.id, JSON.stringify(product), product.active],
     );
   }

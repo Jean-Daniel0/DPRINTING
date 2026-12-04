@@ -9,14 +9,14 @@ import { fromPriceCents } from '../lib/design';
 import { Link } from '../lib/router';
 import { useTitle } from '../lib/useTitle';
 import { Container } from '../components/Layout';
-import { ShirtViewer } from '../components/ShirtViewer';
+import { MockupViewer } from '../components/MockupViewer';
 import { Badge, Button, Notice, Spinner } from '../components/ui';
 
 export function Product({ id }: { id: string }) {
   const [product, setProduct] = useState<ProductDef | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [colorId, setColorId] = useState<string>('');
-  const [material, setMaterial] = useState<MaterialId>('cotton');
+  const [material, setMaterial] = useState<MaterialId>('polyester');
   const [view, setView] = useState<PreviewView>('face');
 
   useTitle(product ? product.name : 'Produit');
@@ -62,13 +62,7 @@ export function Product({ id }: { id: string }) {
 
       <div className="grid gap-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
         <div className="lg:sticky lg:top-24 lg:self-start">
-          <ShirtViewer
-            color={color.hex}
-            view={view}
-            onViewChange={setView}
-            className="aspect-[4/5] w-full shadow-lift"
-            hint
-          />
+          <MockupViewer product={product} view={view} onViewChange={setView} className="aspect-[4/5] w-full shadow-lift" />
           <div className="mt-4 rounded-2xl border border-ink-200 bg-white p-4">
             <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Coloris · {color.name}</p>
             <div className="mt-3 flex flex-wrap gap-2.5">
@@ -93,7 +87,7 @@ export function Product({ id }: { id: string }) {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="gold">{product.category}</Badge>
-            <Badge tone="mint"><ShieldCheck size={12} /> Fichier 300 DPI</Badge>
+            <Badge tone="mint"><ShieldCheck size={12} /> Fichier {PRINT_METHODS.sublimation.minDpi} DPI</Badge>
           </div>
           <h1 className="mt-4 font-display text-4xl uppercase leading-none tracking-tight sm:text-5xl">{product.name}</h1>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-ink-500">{product.description}</p>
@@ -103,7 +97,7 @@ export function Product({ id }: { id: string }) {
               <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">À partir de</p>
               <p className="font-display text-3xl">{price !== null ? formatMoney(price) : '—'}</p>
             </div>
-            <p className="pb-1 text-xs text-ink-400">TTC, impression 100 × 100 mm incluse</p>
+            <p className="pb-1 text-xs text-ink-400">impression sur toute la surface incluse</p>
           </div>
 
           <div className="mt-6 space-y-3">
@@ -146,7 +140,7 @@ export function Product({ id }: { id: string }) {
             </ul>
             {unavailable.length ? (
               <p className="mt-3 text-[11px] leading-relaxed text-ink-400">
-                Les méthodes indisponibles restent affichées par transparence : aucune commande ne peut être passée avec elles.
+                
               </p>
             ) : null}
           </div>
@@ -160,16 +154,16 @@ export function Product({ id }: { id: string }) {
             </div>
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-ink-500">Tailles</p>
-              <p className="mt-2 text-sm text-ink-700">{product.sizes.join(' · ')}</p>
+              <p className="mt-2 text-sm text-ink-700">{product.sizes.length ? product.sizes.join(' · ') : 'Taille unique'}</p>
               <p className="mt-3 text-xs font-bold uppercase tracking-wider text-ink-500">Coloris</p>
-              <p className="mt-1 text-sm text-ink-700">{product.colors.length} disponibles</p>
+              <p className="mt-1 text-sm text-ink-700">Blanc (sublimation)</p>
             </div>
           </div>
 
           {orderable.length ? (
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <Link to={`/studio/${product.id}`}><Button size="lg">Personnaliser ce produit <ArrowRight size={18} /></Button></Link>
-              <span className="text-xs text-ink-400">Aperçu 3D et prix calculés en direct dans le studio.</span>
+              <span className="text-xs text-ink-400">Aperçu sur le produit et prix calculés en direct dans le studio.</span>
             </div>
           ) : (
             <Notice tone="warning" title="Aucune méthode compatible">
@@ -178,8 +172,8 @@ export function Product({ id }: { id: string }) {
           )}
 
           <div className="mt-8 rounded-2xl border border-dashed border-ink-300 bg-paper-deep/50 p-4 text-xs leading-relaxed text-ink-500">
-            <p className="flex items-center gap-1.5 font-semibold text-ink-800"><X size={13} /> Ce qui n’est pas encore disponible</p>
-            <p className="mt-1.5">La sérigraphie, le vinyle thermocollant et la broderie ne peuvent pas être commandés tant que leurs fichiers de production spécifiques ne sont pas développés. Le paiement en ligne n’est pas activé : chaque commande est confirmée par l’équipe.</p>
+            <p className="flex items-center gap-1.5 font-semibold text-ink-800"><X size={13} /> Paiement</p>
+            <p className="mt-1.5">Le paiement en ligne n’est pas encore activé : chaque commande est confirmée par l’équipe avant fabrication.</p>
           </div>
         </div>
       </div>

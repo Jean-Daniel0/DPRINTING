@@ -5,7 +5,7 @@ import { readDraft } from '../lib/draft';
 import { cn } from './ui';
 
 const NAV = [
-  { to: '/produit/tshirt', label: 'Le T-shirt' },
+  { to: '/', label: 'Produits' },
   { to: '/studio/tshirt', label: 'Studio' },
   { to: '/suivi', label: 'Suivi de commande' },
 ];
@@ -25,13 +25,13 @@ export function Header() {
 
   useEffect(() => { setOpen(false); }, [location.path]);
 
-  const active = (to: string) => (to === '/produit/tshirt' ? location.path.startsWith('/produit') || location.path.startsWith('/studio') : location.path.startsWith(to));
+  const active = (to: string) => (to === '/' ? location.path === '/' || location.path.startsWith('/produit') : location.path.startsWith(to));
 
   return (
     <header className="sticky top-0 z-40 border-b border-ink-200/80 bg-paper/85 backdrop-blur-xl">
       <div className="hidden border-b border-ink-200/70 bg-ink-950 text-paper sm:block">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-1.5 text-[10px] font-medium uppercase tracking-[0.18em]">
-          <span>Studio 3D maison · fichier de production 300 DPI</span>
+          <span>Sublimation sur toute la surface · fichier d’impression prêt</span>
           <span className="text-ink-300">Fabrication à la demande · expédition depuis la France</span>
         </div>
       </div>
@@ -98,7 +98,7 @@ export function Footer() {
         <div>
           <Brand />
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-400">
-            Personnalisation textile outillée de bout en bout : éditeur millimétrique, aperçu 3D projeté et fichiers de production générés par le même moteur.
+            Objets personnalisés par sublimation : éditeur millimétrique, aperçu sur le produit et fichiers d’impression générés par le même moteur.
           </p>
         </div>
         <div>
@@ -139,6 +139,6 @@ export function Page({ children, className }: { children: ReactNode; className?:
   return <main className={cn('min-h-[60vh]', className)}>{children}</main>;
 }
 
-export function Container({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('mx-auto w-full max-w-7xl px-4 sm:px-6', className)}>{children}</div>;
+export function Container({ children, className, id }: { children: ReactNode; className?: string; id?: string }) {
+  return <div id={id} className={cn("mx-auto w-full max-w-7xl px-4 sm:px-6", className)}>{children}</div>;
 }

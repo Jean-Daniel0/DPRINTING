@@ -1,6 +1,6 @@
 # DPRINTING
 
-Plateforme de print on demand avec studio de personnalisation 2D, visualisation 3D et fabrication, sans service externe de mockup.
+Plateforme de print on demand avec studio de personnalisation 2D, aperçu sur photo de produit et fabrication par sublimation, sans service externe de mockup.
 
 ## État d'avancement
 
@@ -9,10 +9,10 @@ Plateforme de print on demand avec studio de personnalisation 2D, visualisation 
 | Moteur de design (mm, calques, historique, rendu 2D unique) | ✅ terminé, 14 tests |
 | Tarification serveur (palier, suppléments, mise en route) | ✅ terminé, 10 tests |
 | Validation de design et calcul des zones imprimées | ✅ terminé, 10 tests |
-| Modèle 3D du T-shirt généré par code | ✅ terminé |
+| Aperçu sur photo (6 produits blancs, impression intégrale) | ✅ terminé |
 | API : catalogue, devis, designs, fichiers, commandes, admin | ✅ terminé, 17 tests d'intégration |
 | Stockage Supabase / local et base PostgreSQL / PGlite | ✅ terminé |
-| Studio web (éditeur + 3D + aperçus + commande) | ✅ terminé |
+| Studio web (éditeur + aperçus + commande) | ✅ terminé |
 | Déploiement Render + Supabase | ✅ en ligne (health 200, base et stockage Supabase) |
 
 Rien n'est simulé : les méthodes d'impression dont le fichier de production n'est pas encore développé (sérigraphie, vinyle, broderie)
@@ -98,7 +98,7 @@ Pour ne pas consommer ce quota, supprimez la tâche :
 
 ## Structure
 
-- `packages/core` : source de vérité (document en millimètres, rendu, tarification, validation, maillage 3D)
+- `packages/core` : source de vérité (document en millimètres, rendu, tarification, validation)
 - `apps/server` : API Express, PostgreSQL/Supabase, authentification, inspection binaire des fichiers
 - `apps/web` : studio React/Three.js, commande, suivi, administration
 - `tools/preview.ts` : rendu CPU du maillage pour contrôler le modèle sans navigateur

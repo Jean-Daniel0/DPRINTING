@@ -58,11 +58,12 @@ export async function createOrder(sql: Sql, storage: Storage, config: AppConfig,
       zones: zones.map(z => ({ zoneId: z.zoneId, widthMm: z.widthMm, heightMm: z.heightMm })),
     });
 
-    // --- Aperçus : exactement quatre vues fixes, toutes liées à ce design ---
+    // --- Aperçus : une image par vue du produit (face, et dos s'il en a un), toutes liées à ce design ---
     const previews: { view: PreviewView; assetId: string }[] = [];
     const previewRows: AssetRow[] = [];
-    for (const view of PREVIEW_VIEWS) {
+    for (const view of PREVIEW_VIEWS.filter(v => product.views.includes(v))) {
       const assetId = item.previews[view];
+      if (!assetId) throw badRequest('PREVIEW_MISSING', `L’aperçu « ${view} » est obligatoire pour ce produit.`);
       const asset = await getAsset(sql, assetId);
       if (asset.kind !== 'preview') throw badRequest('PREVIEW_KIND', `L’aperçu « ${view} » n’est pas un aperçu.`);
       assertBelongsToDesign(asset, item.designId);
@@ -72,7 +73,7 @@ export async function createOrder(sql: Sql, storage: Storage, config: AppConfig,
       usedAssetIds.push(assetId);
     }
     const dims = new Set(previewRows.map(a => `${a.width}x${a.height}`));
-    if (dims.size !== 1) throw badRequest('PREVIEW_DIMS', 'Les quatre aperçus doivent avoir exactement les mêmes dimensions.');
+    if (dims.size !== 1) throw badRequest('PREVIEW_DIMS', 'Les aperçus doivent avoir exactement les mêmes dimensions.');
 
     // --- Fichiers de production : un PNG exact par zone réellement imprimée ---
     const productionAssets = new Map<string, string>();

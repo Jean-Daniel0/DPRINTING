@@ -9,5 +9,3 @@ export * from './pricing';
 export * from './print';
 export * from './validate';
 export * from './api';
-export * from './models/mesh';
-export * from './models/tshirt';

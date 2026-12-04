@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { TSHIRT } from './fixture';
 import {
-  TSHIRT, emptyDocument, addLayer, makeShape, makeText, printedZones, productionPixels,
+  emptyDocument, addLayer, makeShape, makeText, printedZones, productionPixels,
   validateDesign, designAssetIds, makeImage, updateLayer, Layer,
 } from '../src/index';
 

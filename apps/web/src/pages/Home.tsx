@@ -1,74 +1,67 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight, Box, Check, FileImage, Layers, Palette, Ruler, ShieldCheck, Sparkles, Truck, X,
+  ArrowRight, Box, Check, FileImage, Layers, Palette, Ruler, ShieldCheck, Sparkles, Truck,
 } from 'lucide-react';
-import { PRINT_METHODS, formatMoney, type ProductDef } from '@dprinting/core';
+import { PRINT_METHODS, formatMoney, type PreviewView, type ProductDef } from '@dprinting/core';
 import { api } from '../lib/api';
 import { fromPriceCents } from '../lib/design';
 import { Link } from '../lib/router';
 import { useTitle } from '../lib/useTitle';
 import { Container } from '../components/Layout';
 import { Badge, Button, Notice, SectionTitle, Spinner } from '../components/ui';
-import { ShirtViewer } from '../components/ShirtViewer';
-import type { PrintPanel } from '../three/TshirtScene';
+import { MockupViewer } from '../components/MockupViewer';
 
 function makeDemoCanvas(): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
-  canvas.width = 900;
-  canvas.height = 1200;
+  canvas.width = 1200;
+  canvas.height = 1400;
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
-  const star = (cx: number, cy: number, outer: number, inner: number) => {
+  const g = ctx.createLinearGradient(0, 0, 1200, 1400);
+  g.addColorStop(0, '#0b3d91');
+  g.addColorStop(0.5, '#1ba0dc');
+  g.addColorStop(1, '#0b3d91');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1200, 1400);
+  const blob = (x: number, y: number, r: number, color: string) => {
+    ctx.fillStyle = color;
     ctx.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const radius = i % 2 === 0 ? outer : inner;
-      const angle = -Math.PI / 2 + (i * Math.PI) / 5;
-      const x = cx + Math.cos(angle) * radius;
-      const y = cy + Math.sin(angle) * radius;
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
   };
-  ctx.fillStyle = '#f2c14e';
-  star(450, 255, 92, 38);
-  ctx.fill();
-  ctx.fillStyle = '#11151f';
+  blob(180, 240, 330, '#ff8a00');
+  blob(1050, 420, 260, '#e0188c');
+  blob(300, 1180, 360, '#e0188c');
+  blob(1020, 1230, 300, '#ff8a00');
+  blob(620, 700, 180, '#ffffff22');
+  ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 156px "Archivo Black", Inter, sans-serif';
-  ctx.fillText('DPRINTING', 450, 545);
-  ctx.font = '600 34px Inter, sans-serif';
-  ctx.letterSpacing = '10px';
-  ctx.fillStyle = '#2f4bd8';
-  ctx.fillText('ATELIER 01', 450, 660);
-  ctx.strokeStyle = '#11151f';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(180, 740);
-  ctx.lineTo(720, 740);
-  ctx.stroke();
-  ctx.font = '500 25px Inter, sans-serif';
-  ctx.letterSpacing = '3px';
-  ctx.fillStyle = '#5c6577';
-  ctx.fillText('IMPRIMÉ À LA DEMANDE', 450, 810);
+  ctx.font = '900 100px "Archivo Black", Inter, sans-serif';
+  ctx.fillText('DPRINTING', 600, 640);
+  ctx.font = '600 24px Inter, sans-serif';
+  ctx.letterSpacing = '5px';
+  ctx.fillText('DESIGN · IMPRIMER · RECEVOIR', 600, 730);
   return canvas;
 }
 
+const ORDER = ['tshirt', 'sweat', 'hoodie', 'bob', 'casquette', 'gourde'];
+
 const STEPS = [
-  { n: '01', title: 'Composez en millimètres', text: 'Texte, formes et images sont placés dans une zone dont les dimensions physiques sont réelles. Les guides et l’aimantation évitent les mauvaises surprises.', icon: Ruler },
-  { n: '02', title: 'Vérifiez sur le vêtement', text: 'Le rendu 3D projette votre design sur les coordonnées du tissu. Les quatre vues de commande sont générées par le même moteur 2D, sans décalage.', icon: Box },
-  { n: '03', title: 'Recevez un fichier de production', text: 'Chaque zone imprimée devient un PNG transparent à ses dimensions exactes et à 300 DPI, contrôlé par le serveur avant d’entrer en fabrication.', icon: FileImage },
+  { n: '01', title: 'Composez votre design', text: 'Texte, formes et images sont placés sur toute la surface du produit. Les dimensions sont réelles, en millimètres, avec guides et aimantation.', icon: Ruler },
+  { n: '02', title: 'Vérifiez sur le produit', text: 'Votre design est posé sur la photo du produit blanc, devant et dos, avec les plis du tissu. Ce que vous voyez est ce qui sera imprimé.', icon: Box },
+  { n: '03', title: 'Nous imprimons et livrons', text: 'Chaque zone devient un fichier d’impression aux dimensions exactes, contrôlé par le serveur avant fabrication par sublimation.', icon: FileImage },
 ];
 
 export function Home() {
-  useTitle('Studio de personnalisation 3D');
+  useTitle('Objets personnalisés par sublimation');
   const [products, setProducts] = useState<ProductDef[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [demoVersion, setDemoVersion] = useState(0);
 
   useEffect(() => {
     api.catalog()
-      .then(res => setProducts(res.products.filter(p => p.active)))
+      .then(res => setProducts(res.products.filter(p => p.active).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id))))
       .catch((err: Error) => setError(err.message));
   }, []);
 
@@ -78,13 +71,14 @@ export function Home() {
     return () => { alive = false; };
   }, []);
 
-  const demoPanels = useMemo<Partial<Record<'front' | 'back', PrintPanel>>>(() => ({
-    front: {
-      canvas: makeDemoCanvas(),
-      rect: { uMin: -150, uMax: 150, vMin: 70, vMax: 470 },
-    },
+  const [heroView, setHeroView] = useState<PreviewView>('face');
+  // Motif de démonstration pour les deux faces du T-shirt (même canevas, étiré sur la zone).
+  const demoDesigns = useMemo(() => {
+    const canvas = makeDemoCanvas();
+    return { front: canvas, back: canvas };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [demoVersion]);
+  }, [demoVersion]);
+  const heroProduct = products?.find(p => p.id === 'tshirt') ?? { id: 'tshirt', name: 'T-shirt', views: ['face', 'back'] as PreviewView[] };
 
   return (
     <>
@@ -93,31 +87,31 @@ export function Home() {
         <Container className="grid items-center gap-10 py-10 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:py-16">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="gold"><Sparkles size={12} /> Studio autonome</Badge>
-              <Badge tone="cobalt">Sans service de mockup externe</Badge>
+              <Badge tone="gold"><Sparkles size={12} /> Sublimation grand format</Badge>
+              <Badge tone="cobalt">Impression sur toute la surface</Badge>
             </div>
             <h1 className="mt-5 font-display text-[clamp(2.6rem,7vw,5.4rem)] uppercase leading-[0.92] tracking-[-0.03em]">
               Votre design.<br />
-              <span className="text-cobalt">Quatre angles.</span><br />
-              Une pièce à votre nom.
+              <span className="text-cobalt">Partout.</span><br />
+              Sur vos objets.
             </h1>
             <p className="mt-6 max-w-xl text-base leading-relaxed text-ink-500 sm:text-lg">
-              Un studio de personnalisation textile qui travaille en millimètres réels : éditeur 2D, aperçu 3D projeté sur le tissu et fichiers de production générés par le même moteur.
+              T-shirts, sweats, casquettes, bobs et gourdes : composez votre motif, voyez-le sur le produit et recevez-le imprimé par sublimation, couleurs vives et durables.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link to="/studio/tshirt"><Button size="lg">Ouvrir le studio <ArrowRight size={18} /></Button></Link>
-              <Link to="/produit/tshirt"><Button size="lg" variant="secondary">Découvrir le T-shirt</Button></Link>
+              <a href="#produits"><Button size="lg" variant="secondary">Voir les produits</Button></a>
             </div>
             <dl className="mt-9 grid max-w-lg grid-cols-3 gap-4 border-t border-ink-200 pt-5">
+              <div><dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Produits</dt><dd className="mt-1 font-condensed text-3xl leading-none">6</dd></div>
+              <div><dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Impression</dt><dd className="mt-1 font-condensed text-3xl leading-none">Intégrale</dd></div>
               <div><dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Précision</dt><dd className="mt-1 font-condensed text-3xl leading-none">1 mm</dd></div>
-              <div><dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Production</dt><dd className="mt-1 font-condensed text-3xl leading-none">300 DPI</dd></div>
-              <div><dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Aperçus</dt><dd className="mt-1 font-condensed text-3xl leading-none">4 vues</dd></div>
             </dl>
           </div>
           <div className="relative">
-            <ShirtViewer className="aspect-[4/5] w-full shadow-lift sm:aspect-[5/5]" color="#f5f5f2" panels={demoPanels} showControls hint />
+            <MockupViewer product={heroProduct} view={heroView} onViewChange={setHeroView} designs={demoDesigns} version={demoVersion} className="aspect-[4/5] w-full shadow-lift sm:aspect-[5/5]" />
             <div className="absolute left-3 top-3 rounded-full border border-white/70 bg-white/85 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-700 shadow-soft backdrop-blur">
-              Aperçu 3D temps réel
+              Exemple de rendu
             </div>
           </div>
         </Container>
@@ -127,9 +121,9 @@ export function Home() {
         <div className="grid gap-px overflow-hidden rounded-3xl border border-ink-200 bg-ink-200 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { icon: Ruler, title: 'Dimensions physiques', text: 'Chaque calque est mesuré en millimètres sur le vêtement, pas en pixels.' },
-            { icon: Layers, title: 'Un seul moteur 2D', text: 'Éditeur, 3D et export de production lisent le même document.' },
+            { icon: Layers, title: 'Un seul document', text: 'Éditeur, aperçu et fichier d’impression lisent le même design.' },
             { icon: ShieldCheck, title: 'Prix côté serveur', text: 'Le total est recalculé par l’API : aucun prix client n’est accepté.' },
-            { icon: Truck, title: 'Commande suivie', text: 'Quatre aperçus et un PNG par zone, archivés avec la commande.' },
+            { icon: Truck, title: 'Commande suivie', text: 'Un aperçu par vue et un fichier d’impression par zone, archivés avec la commande.' },
           ].map(item => (
             <div key={item.title} className="bg-paper p-5">
               <item.icon size={20} className="text-cobalt" />
@@ -140,60 +134,41 @@ export function Home() {
         </div>
       </Container>
 
-      <Container className="py-8 sm:py-12">
-        <SectionTitle eyebrow="Le produit" title="Un T-shirt, un vrai studio" action={<Link to="/produit/tshirt" className="text-sm font-semibold text-cobalt hover:underline">Voir la fiche produit →</Link>}>
-          Jersey peigné unisexe, 12 coloris, du XS au 3XL. Personnalisable devant et dos, avec une zone imprimable mesurée sur le patron réel.
+      <Container className="py-8 sm:py-12" id="produits">
+        <SectionTitle eyebrow="Les produits" title="Six objets blancs, impression intégrale">
+          Tous nos produits sont blancs, prêts pour la sublimation. Choisissez-en un et couvrez-le de votre design.
         </SectionTitle>
         <div className="mt-7">
           {error ? <Notice tone="danger" title="Catalogue indisponible">{error}</Notice> : null}
           {!products && !error ? <div className="py-10"><Spinner label="Chargement du catalogue…" /></div> : null}
-          {products?.map(product => {
-            const price = fromPriceCents(product);
-            return (
-              <article key={product.id} className="grid overflow-hidden rounded-3xl border border-ink-200 bg-white shadow-soft lg:grid-cols-[1.1fr_1fr]">
-                <div className="relative min-h-[320px] bg-[#efece5] p-4">
-                  <ShirtViewer color={product.colors[0]?.hex ?? '#f5f5f2'} className="h-full min-h-[300px] w-full" showControls={false} />
-                  <div className="absolute left-5 top-5 flex flex-col items-start gap-2">
-                    <Badge tone="gold">Nouveau</Badge>
-                    <Badge>{product.category}</Badge>
-                  </div>
-                </div>
-                <div className="flex flex-col justify-between gap-6 p-6 sm:p-8">
-                  <div>
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <h3 className="font-display text-3xl uppercase tracking-tight">{product.name}</h3>
-                        <p className="mt-2 max-w-md text-sm leading-relaxed text-ink-500">{product.description}</p>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {products?.map(product => {
+              const price = fromPriceCents(product);
+              return (
+                <article key={product.id} className="flex flex-col overflow-hidden rounded-3xl border border-ink-200 bg-white shadow-soft">
+                  <Link to={`/produit/${product.id}`} aria-label={`Voir ${product.name}`}>
+                    <MockupViewer product={product} view="face" showControls={false} className="aspect-[4/5] w-full rounded-none" />
+                  </Link>
+                  <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+                    <div>
+                      <div className="flex items-start justify-between gap-3">
+                        <h3 className="font-display text-2xl uppercase tracking-tight">{product.name}</h3>
+                        <div className="shrink-0 text-right">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Dès</p>
+                          <p className="font-display text-xl">{price !== null ? formatMoney(price) : '—'}</p>
+                        </div>
                       </div>
-                      <div className="shrink-0 text-right">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">À partir de</p>
-                        <p className="font-display text-2xl">{price !== null ? formatMoney(price) : '—'}</p>
-                      </div>
+                      <p className="mt-2 text-sm leading-relaxed text-ink-500">{product.description}</p>
                     </div>
-                    <div className="mt-5 grid grid-cols-2 gap-4 text-sm">
-                      <div>
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Zones</p>
-                        <p className="mt-1 text-ink-700">{product.zones.map(z => `${z.label} ${z.widthMm}×${z.heightMm} mm`).join(' · ')}</p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Tailles</p>
-                        <p className="mt-1 text-ink-700">{product.sizes.join(' · ')}</p>
-                      </div>
-                    </div>
-                    <div className="mt-5 flex flex-wrap gap-1.5">
-                      {product.colors.map(color => (
-                        <span key={color.id} title={color.name} className="h-7 w-7 rounded-full border border-ink-200" style={{ backgroundColor: color.hex }} />
-                      ))}
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Link to={`/studio/${product.id}`}><Button>Personnaliser <ArrowRight size={17} /></Button></Link>
+                      <Link to={`/produit/${product.id}`}><Button variant="secondary">Détails</Button></Link>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Link to={`/studio/${product.id}`}><Button>Personnaliser <ArrowRight size={17} /></Button></Link>
-                    <Link to={`/produit/${product.id}`}><Button variant="secondary">Détails</Button></Link>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+                </article>
+              );
+            })}
+          </div>
         </div>
       </Container>
 
@@ -216,36 +191,23 @@ export function Home() {
       </section>
 
       <Container className="py-14">
-        <SectionTitle eyebrow="Méthodes" title="Ce qui est réellement commandable">
-          Le catalogue distingue les méthodes prises en charge par la chaîne de production des méthodes encore en développement.
+        <SectionTitle eyebrow="La technique" title="La sublimation, en bref">
+          L’encre passe de l’état solide à gazeux et pénètre la fibre : le motif ne s’écaille pas, ne se sent pas au toucher et résiste aux lavages.
         </SectionTitle>
-        <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {(['dtf', 'dtg', 'sublimation'] as const).map(id => {
-            const method = PRINT_METHODS[id];
-            return (
-              <div key={id} className="rounded-3xl border border-ink-200 bg-white p-5">
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className="font-display text-xl uppercase tracking-tight">{method.name}</h3>
-                  <Badge tone="mint"><Check size={12} /> Commandable</Badge>
-                </div>
-                <p className="mt-3 text-sm leading-relaxed text-ink-500">
-                  {id === 'dtf' && 'Transfert à chaud, couleurs vives, adapté aux cotons et mélanges. Fichier PNG transparent à 300 DPI.'}
-                  {id === 'dtg' && 'Impression directe sur coton, toucher souple. Réservée aux textiles contenant du coton.'}
-                  {id === 'sublimation' && 'Encre intégrée au polyester, aucune surépaisseur. Exige un textile 100 % polyester clair.'}
-                </p>
-                <p className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-ink-400">Résolution minimale {method.minDpi} DPI</p>
+        <div className="mt-7 grid gap-4 sm:grid-cols-3">
+          {[
+            { t: 'Supports blancs', d: 'L’encre ne se voit que sur du blanc ou du très clair. C’est pourquoi tous nos produits sont blancs.' },
+            { t: 'Polyester et revêtements', d: 'Textiles 100 % polyester, aluminium et céramique revêtus : la matière est choisie pour fixer l’encre.' },
+            { t: `Fichier ${PRINT_METHODS.sublimation.minDpi} DPI`, d: 'Un fichier à la taille réelle de la zone imprimée, généré par le même moteur que l’aperçu.' },
+          ].map(item => (
+            <div key={item.t} className="rounded-3xl border border-ink-200 bg-white p-5">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="font-display text-xl uppercase tracking-tight">{item.t}</h3>
+                <Check size={18} className="text-mint" />
               </div>
-            );
-          })}
-          <div className="rounded-3xl border border-dashed border-ink-300 bg-paper-deep/40 p-5 sm:col-span-2 lg:col-span-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <Badge tone="neutral"><X size={12} /> En développement</Badge>
-              <p className="text-sm font-semibold">Sérigraphie · Vinyle thermocollant · Broderie</p>
+              <p className="mt-3 text-sm leading-relaxed text-ink-500">{item.d}</p>
             </div>
-            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-500">
-              Ces méthodes restent visibles dans le catalogue, mais le studio et l’API refusent toute commande tant que leur fichier de production spécifique (films de séparation, découpe vectorielle, points DST) n’est pas développé. Aucun bouton factice n’est affiché.
-            </p>
-          </div>
+          ))}
         </div>
       </Container>
 
@@ -258,7 +220,7 @@ export function Home() {
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">Prêt à imprimer</p>
               <h2 className="mt-2 font-display text-3xl uppercase leading-tight tracking-tight sm:text-4xl">Ouvrez le studio et composez votre première pièce.</h2>
               <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-300">
-                Le design est conservé côté serveur au moment de la commande, avec ses quatre aperçus et ses fichiers de production. Le règlement en ligne n’étant pas activé, chaque commande est confirmée par l’équipe avant fabrication.
+                Le design est conservé côté serveur au moment de la commande, avec ses aperçus et ses fichiers de production. Le règlement en ligne n’étant pas activé, chaque commande est confirmée par l’équipe avant fabrication.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">

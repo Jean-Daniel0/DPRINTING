@@ -19,11 +19,11 @@ import { saveDraft } from '../lib/draft';
 import { navigate, Link } from '../lib/router';
 import { useTitle } from '../lib/useTitle';
 import { Container } from '../components/Layout';
-import { ShirtViewer } from '../components/ShirtViewer';
+import { MockupViewer } from '../components/MockupViewer';
+import { mockupFor, renderPreviewBlob, zoneIdForView } from '../mockup/render';
 import { Badge, Button, EmptyState, Modal, Notice, Segmented, Spinner, cn } from '../components/ui';
 import { StudioCanvas } from '../studio/StudioCanvas';
 import { Inspector, LayerPanel } from '../studio/LayerTools';
-import type { TshirtScene, PrintPanel } from '../three/TshirtScene';
 
 const EMPTY_DOC: DesignDocument = { version: 1, productId: '', printMethod: 'dtf', zones: {} };
 const PANEL_PPM = 3;
@@ -88,7 +88,7 @@ export function Studio({ id }: { id: string }) {
   const [zoneId, setZoneId] = useState('front');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [colorId, setColorId] = useState('');
-  const [material, setMaterial] = useState<MaterialId>('cotton');
+  const [material, setMaterial] = useState<MaterialId>('polyester');
   const [method, setMethod] = useState<PrintMethodId>('dtf');
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [view, setView] = useState<PreviewView>('face');
@@ -103,10 +103,9 @@ export function Studio({ id }: { id: string }) {
   const [preparing, setPreparing] = useState<{ step: string; progress: number } | null>(null);
   const [layersOpen, setLayersOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
-  const [threeState, setThreeState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [mockupVersion, setMockupVersion] = useState(0);
 
   const historyRef = useRef<History<DesignDocument> | null>(null);
-  const sceneRef = useRef<TshirtScene | null>(null);
   const canvasesRef = useRef<Record<string, HTMLCanvasElement>>({});
 
   useTitle(product ? `Studio ${product.name}` : 'Studio de design');
@@ -220,35 +219,24 @@ export function Studio({ id }: { id: string }) {
     return () => { alive = false; window.clearTimeout(timer); };
   }, [product, doc, color, variants, pricedZones, method, material]);
 
+  // Les canevas de chaque zone alimentent l'aperçu sur photo (et les aperçus de commande).
   const paintPanels = useCallback((): boolean => {
-    const scene = sceneRef.current;
-    if (!scene || !product || !doc) return false;
-    const panels: Partial<Record<'front' | 'back', PrintPanel>> = {};
+    if (!product || !doc) return false;
     for (const printZone of product.zones) {
-      if (printZone.panel !== 'front' && printZone.panel !== 'back') continue;
       let canvas = canvasesRef.current[printZone.id];
       if (!canvas) {
         canvas = document.createElement('canvas');
         canvasesRef.current[printZone.id] = canvas;
       }
       paintZone(canvas, printZone, doc.zones[printZone.id], PANEL_PPM, urls);
-      panels[printZone.panel] = {
-        canvas,
-        rect: {
-          uMin: -printZone.widthMm / 2,
-          uMax: printZone.widthMm / 2,
-          vMin: printZone.offsetTopMm,
-          vMax: printZone.offsetTopMm + printZone.heightMm,
-        },
-      };
     }
-    scene.setPrint(product, panels);
+    setMockupVersion(v => v + 1);
     return true;
   }, [product, doc, urls]);
 
   useEffect(() => {
-    if (threeState === 'ready') paintPanels();
-  }, [threeState, paintPanels, imageVersion]);
+    paintPanels();
+  }, [paintPanels, imageVersion]);
 
   // Raccourcis clavier de l'éditeur.
   useEffect(() => {
@@ -353,10 +341,6 @@ export function Studio({ id }: { id: string }) {
     setActionError(null);
     if (!variants.length) { setActionError('Sélectionnez au moins une taille avec une quantité supérieure à zéro.'); return; }
     if (!pricedZones.length) { setActionError('Ajoutez un visuel dans la zone imprimable avant de commander.'); return; }
-    if (threeState !== 'ready' || !sceneRef.current) {
-      setActionError('Les quatre aperçus 3D sont obligatoires pour commander. Activez WebGL ou utilisez un navigateur compatible.');
-      return;
-    }
     setPreparing({ step: 'Vérification des images', progress: 0.04 });
     try {
       await ensureDesignImages(doc, urls);
@@ -378,17 +362,18 @@ export function Studio({ id }: { id: string }) {
         }
       }
 
-      if (!paintPanels()) throw new Error('La scène 3D n’est pas disponible.');
-      setPreparing({ step: 'Rendu des quatre aperçus', progress: 0.24 });
-      const blobs = await sceneRef.current.capture(PREVIEW_VIEWS, 1600, 2000);
-
+      if (!paintPanels()) throw new Error('Le design n’a pas pu être préparé.');
+      const orderViews = PREVIEW_VIEWS.filter(v => product.views.includes(v));
+      setPreparing({ step: orderViews.length > 1 ? 'Rendu des aperçus' : 'Rendu de l’aperçu', progress: 0.24 });
       const previews = {} as Record<PreviewView, { assetId: string; url: string }>;
       let done = 0;
-      for (const previewView of PREVIEW_VIEWS) {
-        setPreparing({ step: `Envoi de l’aperçu ${PREVIEW_LABELS[previewView]}`, progress: 0.3 + (done / PREVIEW_VIEWS.length) * 0.32 });
+      for (const previewView of orderViews) {
+        if (!mockupFor(product, previewView)) throw new Error(`Aperçu « ${PREVIEW_LABELS[previewView]} » indisponible pour ce produit.`);
+        setPreparing({ step: `Envoi de l’aperçu ${PREVIEW_LABELS[previewView]}`, progress: 0.3 + (done / orderViews.length) * 0.32 });
+        const blob = await renderPreviewBlob(product, previewView, canvasesRef.current[zoneIdForView(previewView)] ?? null, 1200, 1500);
         const asset = await api.uploadAsset({
           kind: 'preview',
-          file: blobs[previewView],
+          file: blob,
           filename: `apercu-${previewView}.png`,
           view: previewView,
           designId: saved.id,
@@ -514,18 +499,13 @@ export function Studio({ id }: { id: string }) {
   );
 
   const viewer = (
-    <ShirtViewer
-      color={color?.hex ?? '#f5f5f2'}
+    <MockupViewer
+      product={product}
       view={view}
-      onViewChange={setView}
-      onScene={scene => {
-        sceneRef.current = scene;
-        setThreeState(scene ? 'ready' : 'failed');
-        if (scene) window.setTimeout(() => paintPanels(), 0);
-      }}
-      onError={() => setThreeState('failed')}
+      onViewChange={next => { setView(next); setZoneId(zoneIdForView(next)); setSelectedId(null); }}
+      designs={canvasesRef.current}
+      version={mockupVersion}
       className="aspect-[4/5] w-full"
-      hint
     />
   );
 
@@ -642,7 +622,7 @@ export function Studio({ id }: { id: string }) {
         </div>
       ) : null}
 
-      <Button className="mt-4" block size="lg" disabled={busy || !quote || Boolean(quoteError) || threeState === 'failed'} onClick={() => void prepareOrder()}>
+      <Button className="mt-4" block size="lg" disabled={busy || !quote || Boolean(quoteError)} onClick={() => void prepareOrder()}>
         {preparing ? <><Loader2 size={18} className="animate-spin" /> Préparation…</> : <>Passer la commande <ShoppingBag size={18} /></>}
       </Button>
       <p className="mt-2 text-center text-[10px] leading-relaxed text-ink-400">
@@ -661,7 +641,7 @@ export function Studio({ id }: { id: string }) {
               <button
                 key={printZone.id}
                 type="button"
-                onClick={() => { setZoneId(printZone.id); setSelectedId(null); }}
+                onClick={() => { setZoneId(printZone.id); setSelectedId(null); if (product.views.includes(printZone.id === 'back' ? 'back' : 'face')) setView(printZone.id === 'back' ? 'back' : 'face'); }}
                 className={cn('min-h-9 rounded-full px-3 text-xs font-semibold transition', zoneId === printZone.id ? 'bg-ink-950 text-paper' : 'text-ink-500 hover:bg-white hover:text-ink-950')}
               >
                 {printZone.label}{count ? <span className="ml-1.5 text-[10px] opacity-70">{count}</span> : null}
@@ -688,12 +668,14 @@ export function Studio({ id }: { id: string }) {
             <button type="button" onClick={() => setInspectorOpen(true)} disabled={!selectedLayer} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-[11px] font-semibold disabled:opacity-40"><SlidersHorizontal size={14} /> Réglages</button>
           </div>
           <p className="hidden text-[10px] font-medium text-ink-400 xl:block">
-            {selectedLayer ? `${selectedLayer.name} · ${Math.round(selectedLayer.width)} × ${Math.round(selectedLayer.height)} mm` : 'Glissez les calques · poignées pour redimensionner · cercle au-dessus pour tourner'}
+            {selectedLayer ? `${selectedLayer.name} · ${Math.round(selectedLayer.width)} × ${Math.round(selectedLayer.height)} mm` : 'Glissez les calques · poignées pour redimensionner · zone grisée : non visible sur le produit'}
           </p>
         </div>
         <div className="flex min-h-[380px] flex-1 xl:h-[calc(100dvh-260px)] xl:max-h-[820px] xl:min-h-[520px]">
           <StudioCanvas
             zone={zone}
+            productId={product.id}
+            view={zoneId === 'back' ? 'back' : 'face'}
             layers={doc.zones[zoneId]?.layers ?? []}
             selectedId={selectedId}
             zoom={zoom}
@@ -719,12 +701,12 @@ export function Studio({ id }: { id: string }) {
           <Link to={`/produit/${product.id}`} className="grid h-9 w-9 place-items-center rounded-full border border-ink-200 text-ink-500 hover:text-ink-950" aria-label="Retour au produit"><ArrowLeft size={16} /></Link>
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Studio · {product.name}</p>
-            <h1 className="font-display text-xl uppercase leading-none tracking-tight sm:text-2xl">Composez votre pièce</h1>
+            <h1 className="font-display text-xl uppercase leading-none tracking-tight sm:text-2xl">Composez votre design</h1>
           </div>
         </div>
         <div className="hidden items-center gap-2 sm:flex">
           <Badge tone="cobalt">Prix serveur</Badge>
-          <Badge tone="mint">PNG 300 DPI</Badge>
+          <Badge tone="mint">PNG {PRINT_METHODS[method].minDpi} DPI</Badge>
         </div>
       </div>
 
@@ -741,7 +723,7 @@ export function Studio({ id }: { id: string }) {
           label="Sections du studio"
           options={[
             { value: 'design', label: 'Design' },
-            { value: 'apercu', label: 'Aperçu 3D' },
+            { value: 'apercu', label: 'Aperçu' },
             { value: 'options', label: 'Options & prix' },
           ]}
         />
@@ -773,7 +755,7 @@ export function Studio({ id }: { id: string }) {
                 ))}
               </div>
             </div>
-            <Notice tone="info">Les quatre vues fixes (face, dos, gauche, droite) sont capturées en haute résolution au moment de la commande.</Notice>
+            <Notice tone="info">L’aperçu est enregistré avec votre commande, comme le fichier d’impression.</Notice>
           </div>
         ) : null}
         {tab === 'options' ? <div className="space-y-4 pb-28">{optionsPanel}{pricePanel}</div> : null}
@@ -785,7 +767,7 @@ export function Studio({ id }: { id: string }) {
             <p className="text-[9px] font-bold uppercase tracking-wider text-ink-400">Total TTC</p>
             <p className="truncate font-display text-xl leading-none">{totalLabel}</p>
           </div>
-          <Button disabled={busy || !quote || Boolean(quoteError) || threeState === 'failed'} onClick={() => void prepareOrder()} className="shrink-0">
+          <Button disabled={busy || !quote || Boolean(quoteError)} onClick={() => void prepareOrder()} className="shrink-0">
             {preparing ? <Loader2 size={16} className="animate-spin" /> : <ShoppingBag size={16} />} Commander
           </Button>
         </div>

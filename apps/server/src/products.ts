@@ -1,34 +1,21 @@
-import { buildTshirt, type ProductDef } from '@dprinting/core';
+import type { ProductDef } from '@dprinting/core';
 import type { Sql } from './db';
 import { badRequest, notFound } from './errors';
 import { productSchema } from './schemas';
 
 type ProductRow = { id: string; data: ProductDef; active: boolean; updated_at: string };
 
-// Capacités réelles du maillage : une zone admin ne peut pas dépasser le tissu disponible.
-let capacity: Record<'front' | 'back', { uMin: number; uMax: number; vMin: number; vMax: number }> | null = null;
-function modelCapacity() {
-  if (!capacity) {
-    const model = buildTshirt({ folds: false, columns: 64, bodyRings: 24, yokeRings: 10 });
-    capacity = { front: model.front.extents, back: model.back.extents };
-  }
-  return capacity;
-}
+// Limites physiques d'une zone d'impression (sublimation grand format) : au-delà, le fichier de production serait ingérable.
+const MAX_ZONE_WIDTH_MM = 800;
+const MAX_ZONE_HEIGHT_MM = 900;
 
 export function assertZonesFit(product: ProductDef): void {
-  const cap = modelCapacity();
   for (const z of product.zones) {
     if (z.panel !== 'front' && z.panel !== 'back') {
-      throw badRequest('ZONE_PANEL', `Le modèle T-shirt ne possède pas de panneau « ${z.panel} ».`);
+      throw badRequest('ZONE_PANEL', `Le panneau « ${z.panel} » n’est pas pris en charge.`);
     }
-    const e = cap[z.panel];
-    const half = Math.min(Math.abs(e.uMin), e.uMax) - 5;
-    if (z.widthMm / 2 > half) {
-      throw badRequest('ZONE_TOO_WIDE', `La zone « ${z.label} » (${z.widthMm} mm) dépasse la largeur imprimable du modèle (${Math.round(half * 2)} mm).`);
-    }
-    if (z.offsetTopMm + z.heightMm > e.vMax - 5) {
-      throw badRequest('ZONE_TOO_TALL', `La zone « ${z.label} » dépasse le bas du panneau (${Math.round(e.vMax - 5)} mm disponibles).`);
-    }
+    if (z.widthMm > MAX_ZONE_WIDTH_MM) throw badRequest('ZONE_TOO_WIDE', `La zone « ${z.label} » (${z.widthMm} mm) dépasse ${MAX_ZONE_WIDTH_MM} mm de large.`);
+    if (z.heightMm > MAX_ZONE_HEIGHT_MM) throw badRequest('ZONE_TOO_TALL', `La zone « ${z.label} » (${z.heightMm} mm) dépasse ${MAX_ZONE_HEIGHT_MM} mm de haut.`);
   }
 }
 

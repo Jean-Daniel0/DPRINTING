@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { TSHIRT } from './fixture';
 import {
   ppmFromDpi, mmToPx, pxToMm, effectiveDpi, printQuality, emptyDocument, addLayer, removeLayer, updateLayer, duplicateLayer, moveLayer, findLayer, countLayers,
   makeShape, makeText, makeImage, layerCorners, layerBounds, pointInLayer, hitTest, constrainToZone, handlePoint, resizeFromHandle, rotationFromPointer,
-  snapLayer, History, layoutText, renderLayers, printMethodAvailability, TSHIRT, luminance, Layer, TextLayer,
+  snapLayer, History, layoutText, renderLayers, printMethodAvailability, luminance, Layer, TextLayer,
 } from '../src/index';
 
 let n = 0;

@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   handlePoint, hitTest, layerBounds, layerCorners, renderLayers, resizeFromHandle, rotationFromPointer, snapLayer,
-  type Guide, type Handle, type Layer, type PrintZone,
+  type Guide, type Handle, type Layer, type PreviewView, type PrintZone,
 } from '@dprinting/core';
+import { loadMockupImage, mockupFor } from '../mockup/render';
 import { peekImage, useImageVersion } from '../lib/images';
 
 type Props = {
   zone: PrintZone;
+  /** Produit et vue affichés : la silhouette du produit est montrée en repère (le gris n'est pas imprimé). */
+  productId?: string;
+  view?: PreviewView;
   layers: Layer[];
   selectedId: string | null;
   zoom: number;
@@ -29,13 +33,22 @@ function dashedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numb
   ctx.restore();
 }
 
-export function StudioCanvas({ zone, layers, selectedId, zoom, urls, onSelect, onUpdate }: Props) {
+export function StudioCanvas({ zone, productId, view, layers, selectedId, zoom, urls, onSelect, onUpdate }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const [size, setSize] = useState({ width: 640, height: 520 });
   const [guides, setGuides] = useState<Guide[]>([]);
   const version = useImageVersion();
+  const [silhouette, setSilhouette] = useState<{ img: HTMLImageElement; bbox: [number, number, number, number]; warp: 'none' | 'cylinder' } | null>(null);
+
+  useEffect(() => {
+    const mock = productId ? mockupFor({ id: productId }, view ?? 'face') : null;
+    if (!mock) { setSilhouette(null); return; }
+    let alive = true;
+    loadMockupImage(mock.zone).then(img => { if (alive) setSilhouette({ img, bbox: mock.bbox, warp: mock.warp }); }).catch(() => { if (alive) setSilhouette(null); });
+    return () => { alive = false; };
+  }, [productId, view]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -87,6 +100,29 @@ export function StudioCanvas({ zone, layers, selectedId, zoom, urls, onSelect, o
     // Rendu réel des calques, par le même moteur que la 3D et l'export.
     renderLayers(ctx, layers, id => peekImage(id) ?? null, ppm);
 
+    // Repère : ce qui est grisé sort du produit (ou reste caché autour de la gourde) et ne sera pas visible.
+    if (silhouette) {
+      const tmp = document.createElement('canvas');
+      tmp.width = Math.round(cssWidth * dpr);
+      tmp.height = Math.round(cssHeight * dpr);
+      const t = tmp.getContext('2d');
+      if (t) {
+        t.fillStyle = 'rgba(110,120,140,0.5)';
+        t.fillRect(0, 0, tmp.width, tmp.height);
+        t.globalCompositeOperation = 'destination-out';
+        if (silhouette.warp === 'cylinder') {
+          t.fillRect(tmp.width * 0.25, 0, tmp.width * 0.5, tmp.height);
+        } else {
+          const [x0, y0, x1, y1] = silhouette.bbox;
+          t.drawImage(silhouette.img, x0, y0, x1 - x0, y1 - y0, 0, 0, tmp.width, tmp.height);
+        }
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(tmp, 0, 0);
+        ctx.restore();
+      }
+    }
+
     // Marge de sécurité à 10 mm.
     ctx.strokeStyle = 'rgba(217,165,47,0.75)';
     ctx.lineWidth = 1;
@@ -136,7 +172,7 @@ export function StudioCanvas({ zone, layers, selectedId, zoom, urls, onSelect, o
       ctx.stroke();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layers, selected, selectedId, guides, cssWidth, cssHeight, ppm, zone.widthMm, zone.heightMm, version, urls]);
+  }, [layers, selected, selectedId, guides, cssWidth, cssHeight, ppm, zone.widthMm, zone.heightMm, version, urls, silhouette]);
 
   const pointOf = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();

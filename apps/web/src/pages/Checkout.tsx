@@ -80,7 +80,7 @@ export function Checkout() {
           title="Aucune commande en préparation"
           action={<Link to="/studio/tshirt"><Button>Ouvrir le studio <ArrowRight size={16} /></Button></Link>}
         >
-          Composez un design, vérifiez les quatre aperçus 3D et le serveur calculera le prix avant de passer commande.
+          Composez un design, vérifiez l’aperçu sur le produit et le serveur calculera le prix avant de passer commande.
         </EmptyState>
       </Container>
     );
@@ -134,10 +134,8 @@ export function Checkout() {
           variants: draft.variants,
           previewColorId: draft.previewColorId,
           previews: {
-            face: draft.previews.face.assetId,
-            back: draft.previews.back.assetId,
-            left: draft.previews.left.assetId,
-            right: draft.previews.right.assetId,
+            face: draft.previews.face?.assetId ?? '',
+            ...(draft.previews.back ? { back: draft.previews.back.assetId } : {}),
           },
           productionAssets: draft.production.map(p => ({ zoneId: p.zoneId, assetId: p.assetId })),
         }],
@@ -178,7 +176,7 @@ export function Checkout() {
             <div className="mt-4 grid gap-4 sm:grid-cols-[200px_minmax(0,1fr)]">
               <div className="overflow-hidden rounded-2xl border border-ink-200 bg-paper-deep">
                 <img
-                  src={draft.previews.face.url}
+                  src={draft.previews.face?.url}
                   alt={`Aperçu ${PREVIEW_LABELS.face} du design`}
                   className="aspect-[4/5] w-full object-cover"
                   loading="lazy"
@@ -196,11 +194,11 @@ export function Checkout() {
               </div>
             </div>
 
-            <p className="mt-5 text-[10px] font-bold uppercase tracking-wider text-ink-400">Quatre aperçus enregistrés</p>
-            <div className="mt-2 grid grid-cols-4 gap-2">
-              {PREVIEW_VIEWS.map(view => (
+            <p className="mt-5 text-[10px] font-bold uppercase tracking-wider text-ink-400">Aperçus enregistrés</p>
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:max-w-sm">
+              {PREVIEW_VIEWS.filter(view => draft.previews[view]).map(view => (
                 <figure key={view} className="overflow-hidden rounded-xl border border-ink-200 bg-paper-deep">
-                  <img src={draft.previews[view].url} alt={`Aperçu ${PREVIEW_LABELS[view]}`} className="aspect-[4/5] w-full object-cover" loading="lazy" />
+                  <img src={draft.previews[view]?.url} alt={`Aperçu ${PREVIEW_LABELS[view]}`} className="aspect-[4/5] w-full object-cover" loading="lazy" />
                   <figcaption className="px-1.5 py-1 text-center text-[10px] font-semibold uppercase tracking-wider text-ink-500">{PREVIEW_LABELS[view]}</figcaption>
                 </figure>
               ))}
@@ -217,7 +215,7 @@ export function Checkout() {
                 ))}
               </ul>
               <p className="mt-2 text-[10px] leading-relaxed text-ink-400">
-                PNG transparents distincts des aperçus 3D. Le serveur revérifie dimensions, résolution et appartenance au design avant d’accepter la commande.
+                PNG transparents distincts des aperçus. Le serveur revérifie dimensions, résolution et appartenance au design avant d’accepter la commande.
               </p>
             </div>
           </section>
@@ -269,7 +267,7 @@ export function Checkout() {
             <div className="mt-3 space-y-3">
               <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-ink-200 bg-paper-deep/50 p-3 text-xs leading-relaxed text-ink-600">
                 <input type="checkbox" className="mt-0.5 h-4 w-4" checked={accepted} onChange={e => setAccepted(e.target.checked)} />
-                <span>J’ai vérifié les quatre aperçus et les dimensions des fichiers de production. Les fichiers seront imprimés tels qu’ils ont été générés.</span>
+                <span>J’ai vérifié les aperçus et les dimensions des fichiers de production. Les fichiers seront imprimés tels qu’ils ont été générés.</span>
               </label>
               <Notice tone="info" title="Paiement en ligne non activé">
                 Aucun paiement n’est encaissé en v1. Votre commande est enregistrée au statut « en attente » avec ses fichiers ; l’atelier la confirme ensuite. Vous conservez un lien de suivi privé sur cet appareil.
@@ -327,7 +325,7 @@ export function Checkout() {
             <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Ce qui est transmis</p>
             <ul className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-ink-500">
               <li className="flex gap-2"><Check size={13} className="mt-0.5 shrink-0 text-mint" /> Le design vectoriel/bitmap enregistré côté serveur.</li>
-              <li className="flex gap-2"><Check size={13} className="mt-0.5 shrink-0 text-mint" /> Les quatre aperçus 3D, tous liés à ce design.</li>
+              <li className="flex gap-2"><Check size={13} className="mt-0.5 shrink-0 text-mint" /> Les aperçus du produit, tous liés à ce design.</li>
               <li className="flex gap-2"><Check size={13} className="mt-0.5 shrink-0 text-mint" /> Un PNG de production par zone imprimée.</li>
               <li className="flex gap-2"><CreditCard size={13} className="mt-0.5 shrink-0 text-ink-300" /> Aucune donnée bancaire : le paiement n’est pas activé.</li>
             </ul>

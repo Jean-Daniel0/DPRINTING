@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { TSHIRT, PricingError, ProductDef, quote, discountPctFor, areaDm2, formatMoney } from '../src/index';
+import { TSHIRT } from './fixture';
+import { PricingError, ProductDef, quote, discountPctFor, areaDm2, formatMoney } from '../src/index';
 
 let n = 0;
 const t = (name: string, fn: () => void) => { fn(); n++; console.log(`  ✓ ${name}`); };

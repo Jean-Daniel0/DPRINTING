@@ -7,7 +7,7 @@ import type { MaterialId, OrderVariant, PreviewView, PrintMethodId, PrintedZone 
 export type OrderDraft = {
   productId: string;
   productName: string;
-  productModel: 'tshirt';
+  productModel: string;
   printMethod: PrintMethodId;
   material: MaterialId;
   previewColorId: string;
@@ -16,7 +16,7 @@ export type OrderDraft = {
   variants: OrderVariant[];
   zones: PrintedZone[];
   designId: string;
-  previews: Record<PreviewView, { assetId: string; url: string }>;
+  previews: Partial<Record<PreviewView, { assetId: string; url: string }>>;
   production: {
     zoneId: string;
     assetId: string;

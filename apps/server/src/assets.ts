@@ -25,7 +25,7 @@ export type AssetRow = {
 export type UploadInput = {
   kind: AssetKind;
   buffer: Buffer;
-  view?: 'face' | 'back' | 'left' | 'right';
+  view?: 'face' | 'back';
   zoneId?: string;
   widthMm?: number;
   heightMm?: number;
@@ -54,7 +54,7 @@ export async function createAsset(sql: Sql, storage: Storage, config: AppConfig,
 
   if (kind === 'preview') {
     if (buffer.length > config.limits.previewBytes) throw badRequest('FILE_TOO_LARGE', 'Aperçu trop volumineux.');
-    if (!input.view) throw badRequest('VIEW_REQUIRED', 'La vue (face, back, left, right) est obligatoire pour un aperçu.');
+    if (!input.view) throw badRequest('VIEW_REQUIRED', 'La vue (face, back) est obligatoire pour un aperçu.');
     const info = inspectImage(buffer);
     if (info.mime !== 'image/png') throw badRequest('PREVIEW_PNG', 'Les aperçus doivent être des PNG.');
     const side = Math.max(info.width, info.height), small = Math.min(info.width, info.height);

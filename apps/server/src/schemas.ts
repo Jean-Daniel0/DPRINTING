@@ -6,7 +6,7 @@ const uuid = z.string().uuid();
 const cents = z.number().int().min(0).max(10_000_000);
 
 export const printMethodEnum = z.enum(['dtf', 'dtg', 'sublimation', 'screen', 'vinyl', 'embroidery']);
-export const materialEnum = z.enum(['cotton', 'polyester', 'blend', 'ceramic']);
+export const materialEnum = z.enum(['cotton', 'polyester', 'blend', 'ceramic', 'aluminium']);
 
 export const quotePayloadSchema = z.object({
   productId: slug,
@@ -56,7 +56,7 @@ export const checkoutPayloadSchema = z.object({
     }).strict()).min(1).max(100),
     previewColorId: slug,
     previews: z.object({
-      face: uuid, back: uuid, left: uuid, right: uuid,
+      face: uuid, back: uuid.optional(),
     }).strict(),
     productionAssets: z.array(z.object({ zoneId: slug, assetId: uuid }).strict()).max(6),
   }).strict()).min(1).max(20),
@@ -88,7 +88,8 @@ export const productSchema = z.object({
   name: z.string().trim().min(1).max(80),
   description: z.string().trim().max(600),
   category: z.string().trim().min(1).max(60),
-  model: z.literal('tshirt'),
+  model: slug,
+  views: z.array(z.enum(['face', 'back'])).min(1).max(2),
   active: z.boolean(),
   materials: z.array(materialEnum).min(1).max(4),
   defaultMaterial: materialEnum,
@@ -99,6 +100,7 @@ export const productSchema = z.object({
     widthMm: z.number().positive().max(1000),
     heightMm: z.number().positive().max(1000),
     panel: z.enum(['front', 'back', 'sleeveL', 'sleeveR', 'surface']),
+    wrap: z.boolean().optional(),
     offsetTopMm: z.number().min(0).max(1000),
   }).strict()).min(1).max(12),
   colors: z.array(z.object({
@@ -141,7 +143,7 @@ export const adminLoginSchema = z.object({
 
 export const assetUploadSchema = z.object({
   kind: z.enum(['source', 'preview', 'production']),
-  view: z.enum(['face', 'back', 'left', 'right']).optional(),
+  view: z.enum(['face', 'back']).optional(),
   zoneId: slug.optional(),
   widthMm: z.coerce.number().positive().max(2000).optional(),
   heightMm: z.coerce.number().positive().max(2000).optional(),
