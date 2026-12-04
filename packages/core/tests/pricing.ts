@@ -14,6 +14,12 @@ const base = (over: Partial<Parameters<typeof quote>[0]> = {}) => ({
   zones: [zone()],
   ...over,
 });
+// Valeurs de référence tirées du catalogue (en gourdes, unités entières) : les tests ne dépendent pas des prix provisoires.
+const P = TSHIRT.pricing;
+const DTF = P.methods.dtf!;
+const PRINT = DTF.baseCents + areaDm2(300, 400) * DTF.perDm2Cents; // une zone 300 × 400 mm
+const UNIT_M = P.basePriceCents + PRINT;
+const L_EXTRA = P.sizeSurchargeCents.L;
 const fails = (code: string, fn: () => unknown) => {
   try { fn(); assert.fail(`aurait dû échouer : ${code}`); }
   catch (e) { assert.ok(e instanceof PricingError, String(e)); assert.equal((e as PricingError).code, code); }
@@ -21,14 +27,14 @@ const fails = (code: string, fn: () => unknown) => {
 
 t('une unité : prix produit + impression, sans remise', () => {
   const q = quote(base());
-  // 300 × 400 mm = 12 dm² → 12 × 22 = 264 centimes ; + 180 de base = 444 ; + 1190 = 1634
+  // 300 × 400 mm = 12 dm² : coût d'impression = base + 12 × prix au dm², puis + prix du produit
   assert.equal(areaDm2(300, 400), 12);
-  assert.equal(q.printCentsPerUnit, 444);
-  assert.equal(q.unitPriceCents, 1634);
+  assert.equal(q.printCentsPerUnit, PRINT);
+  assert.equal(q.unitPriceCents, UNIT_M);
   assert.equal(q.setupCents, 0);
-  assert.equal(q.subtotalCents, 1634);
+  assert.equal(q.subtotalCents, UNIT_M);
   assert.equal(q.discountPct, 0);
-  assert.equal(q.totalCents, 1634);
+  assert.equal(q.totalCents, UNIT_M);
   assert.equal(q.quantity, 1);
 });
 
@@ -38,16 +44,15 @@ t('suppléments de taille et de couleur, calculés par variante', () => {
     { colorId: 'black', sizeId: 'L', quantity: 1 },
   ] }));
   const [m, l] = q.variants;
-  assert.equal(m.unitPriceCents, 1634);
-  assert.equal(l.unitPriceCents, 1734); // +100 pour la taille L
-  assert.equal(q.subtotalCents, 3368);
+  assert.equal(m.unitPriceCents, UNIT_M);
+  assert.equal(l.unitPriceCents, UNIT_M + L_EXTRA); // supplément de la taille L
+  assert.equal(q.subtotalCents, 2 * UNIT_M + L_EXTRA);
 });
 
 t('deux zones imprimées : le coût d\'impression s\'additionne', () => {
   const q = quote(base({ zones: [zone('front'), zone('back')] }));
-  // deux fois (180 + 264) = 888
-  assert.equal(q.printCentsPerUnit, 888);
-  assert.equal(q.totalCents, 1190 + 888);
+  assert.equal(q.printCentsPerUnit, 2 * PRINT);
+  assert.equal(q.totalCents, P.basePriceCents + 2 * PRINT);
 });
 
 t('paliers dégressifs : seuils exacts et quantité totale de la ligne', () => {
@@ -61,18 +66,19 @@ t('paliers dégressifs : seuils exacts et quantité totale de la ligne', () => {
   assert.equal(discountPctFor(TSHIRT.pricing.tiers, 500), 22);
 
   const q = quote(base({ variants: [{ colorId: 'white', sizeId: 'M', quantity: 6 }] }));
-  assert.equal(q.subtotalCents, 9804);
-  assert.equal(q.discountCents, 784); // 8 % de 9804 = 784,32 → arrondi au centime
-  assert.equal(q.totalCents, 9020);
+  assert.equal(q.subtotalCents, 6 * UNIT_M);
+  assert.equal(q.discountCents, Math.round((6 * UNIT_M * 8) / 100)); // 8 %, arrondi à la gourde
+  assert.equal(q.totalCents, 6 * UNIT_M - q.discountCents);
 });
 
 t('la remise porte sur la quantité totale, pas sur chaque variante isolément', () => {
   const two = quote(base({ variants: [{ colorId: 'white', sizeId: 'M', quantity: 2 }, { colorId: 'black', sizeId: 'L', quantity: 4 }] }));
   assert.equal(two.quantity, 6);
   assert.equal(two.discountPct, 8);
-  assert.equal(two.subtotalCents, 3268 + 6936);
-  assert.equal(two.discountCents, 816);
-  assert.equal(two.totalCents, 9388);
+  const twoSub = 2 * UNIT_M + 4 * (UNIT_M + L_EXTRA);
+  assert.equal(two.subtotalCents, twoSub);
+  assert.equal(two.discountCents, Math.round((twoSub * 8) / 100));
+  assert.equal(two.totalCents, twoSub - two.discountCents);
 
   const three = quote(base({ variants: [{ colorId: 'white', sizeId: 'M', quantity: 3 }, { colorId: 'black', sizeId: 'L', quantity: 3 }] }));
   assert.equal(three.discountPct, 8, '6 unités au total');
@@ -85,14 +91,14 @@ t('frais de mise en route : facturés une fois, jamais remisés', () => {
     ...TSHIRT,
     pricing: {
       ...TSHIRT.pricing,
-      methods: { ...TSHIRT.pricing.methods, dtf: { setupCents: 500, baseCents: 180, perDm2Cents: 22 } },
+      methods: { ...TSHIRT.pricing.methods, dtf: { ...DTF, setupCents: 500 } },
     },
   };
   const q = quote(base({ product, variants: [{ colorId: 'white', sizeId: 'M', quantity: 10 }] }));
   assert.equal(q.setupCents, 500);
-  assert.equal(q.subtotalCents, 16340 + 500);
-  assert.equal(q.discountCents, Math.round((16340 * 8) / 100));
-  assert.equal(q.totalCents, 16340 + 500 - q.discountCents);
+  assert.equal(q.subtotalCents, 10 * UNIT_M + 500);
+  assert.equal(q.discountCents, Math.round((10 * UNIT_M * 8) / 100));
+  assert.equal(q.totalCents, 10 * UNIT_M + 500 - q.discountCents);
   assert.ok(q.breakdown.some(b => b.amountCents === 500 && /mise en route/.test(b.label)));
 });
 
@@ -128,7 +134,7 @@ t('un produit sans taille et une variante unique', () => {
     ...TSHIRT, sizes: [], pricing: { ...TSHIRT.pricing, sizeSurchargeCents: {} },
   };
   const q = quote(base({ product: noSize, variants: [{ colorId: 'white', sizeId: null, quantity: 2 }] }));
-  assert.equal(q.totalCents, 1634 * 2);
+  assert.equal(q.totalCents, UNIT_M * 2);
   fails('UNKNOWN_SIZE', () => quote(base({ product: noSize, variants: [{ colorId: 'white', sizeId: 'M', quantity: 1 }] })));
 });
 
@@ -137,8 +143,9 @@ t('détail du prix cohérent avec le total et formatage', () => {
   const sum = q.breakdown.reduce((s, b) => s + b.amountCents, 0);
   assert.equal(sum, q.totalCents);
   assert.equal(q.discountPct, 18);
-  assert.equal(q.totalCents, Math.round(1634 * 30 * 0.82));
-  assert.equal(formatMoney(1634), '16,34 €');
+  assert.equal(q.totalCents, Math.round(UNIT_M * 30 * 0.82));
+  assert.equal(formatMoney(1634).replace(/\s/g, ' '), '1 634 HTG');
+  assert.equal(formatMoney(-250).replace(/\s/g, ' '), '-250 HTG');
 });
 
 console.log(`\n${n} tests de tarification OK`);

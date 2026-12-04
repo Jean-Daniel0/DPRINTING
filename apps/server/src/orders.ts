@@ -17,7 +17,7 @@ type OrderRow = {
   created_at: string | Date; updated_at: string | Date;
 };
 
-type StoredTotals = { subtotalCents: number; discountCents: number; shippingCents: number; totalCents: number; currency: 'EUR' };
+type StoredTotals = { subtotalCents: number; discountCents: number; shippingCents: number; totalCents: number; currency: 'HTG' };
 type StoredItem = Omit<OrderItemSnapshot, 'previews' | 'zones'> & {
   previews: { view: PreviewView; assetId: string }[];
   zones: (OrderItemSnapshot['zones'][number])[];
@@ -129,7 +129,7 @@ export async function createOrder(sql: Sql, storage: Storage, config: AppConfig,
   const discountCents = items.reduce((s, i) => s + i.pricing.discountCents, 0);
   const shippingCents = 0; // livraison offerte en v1, champ conservé pour la facturation
   const totalCents = items.reduce((s, i) => s + i.totalCents, 0) + shippingCents;
-  const totals: StoredTotals = { subtotalCents, discountCents, shippingCents, totalCents, currency: 'EUR' };
+  const totals: StoredTotals = { subtotalCents, discountCents, shippingCents, totalCents, currency: 'HTG' };
 
   const id = newId();
   const accessToken = crypto.randomBytes(24).toString('base64url');
@@ -227,7 +227,7 @@ function toOrder(row: OrderRow, items: OrderItemSnapshot[]): OrderRecord {
     customer: row.customer as OrderRecord['customer'],
     items,
     ...row.totals,
-    currency: 'EUR',
+    currency: 'HTG',
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
   };

@@ -1,4 +1,5 @@
-// Moteur de tarification : calcul déterministe en centimes entiers.
+// Moteur de tarification : calcul déterministe en entiers. Unité = 1 gourde haïtienne (HTG), sans centimes ;
+// le suffixe « Cents » des noms de champs est conservé pour ne rien casser, il désigne simplement l'unité entière.
 // Il est utilisé par le serveur (source de vérité) et par l'interface (affichage).
 // Aucun prix envoyé par le client n'est jamais accepté : le serveur recalcule tout.
 import { PRINT_METHODS, type MaterialId, type PrintMethodId, type ProductDef } from './catalog';
@@ -15,7 +16,7 @@ export type PrintMethodPricing = {
 export type QuantityTier = { minQty: number; discountPct: number };
 
 export type PricingRules = {
-  currency: 'EUR';
+  currency: 'HTG';
   /** Prix du produit nu, taille de référence. */
   basePriceCents: number;
   /** Supplément par taille (centimes). Absent = 0. */
@@ -50,7 +51,7 @@ export type VariantQuote = QuoteVariant & {
 export type QuoteBreakdownLine = { label: string; amountCents: number };
 
 export type QuoteResult = {
-  currency: 'EUR';
+  currency: 'HTG';
   quantity: number;
   variants: VariantQuote[];
   unitBaseCents: number;
@@ -219,9 +220,9 @@ export function quote(req: QuoteRequest): QuoteResult {
   };
 }
 
-/** Formatage d'affichage uniquement ; tous les calculs restent en centimes entiers. */
-export function formatMoney(cents: number, currency = 'EUR', locale = 'fr-FR'): string {
-  return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(cents / 100);
+/** Formatage d'affichage uniquement (ex. « 1 890 HTG ») ; tous les calculs restent en entiers, 1 unité = 1 gourde. */
+export function formatMoney(amount: number, currency = 'HTG', locale = 'fr-FR'): string {
+  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Math.round(amount))}\u00a0${currency}`;
 }
 
 export const sizeSurcharge = (rules: PricingRules, sizeId: string | null): number =>

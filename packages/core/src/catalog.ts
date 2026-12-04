@@ -77,23 +77,28 @@ export const TSHIRT_COLORS = WHITE_ONLY;
 
 const SUBLIMATION_ONLY = ['sublimation'] as PrintMethodId[];
 const GARMENT_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
-const GARMENT_SURCHARGE = { XS: 0, S: 0, M: 0, L: 100, XL: 200, '2XL': 300, '3XL': 400 };
+// Devise : la gourde haïtienne (HTG), en unités entières (1 unité = 1 gourde, pas de centimes).
+// TAUX PROVISOIRE : les prix ci-dessous ont été saisis en centimes d'euro, puis convertis à ce taux, arrondis aux 5 gourdes.
+// À remplacer par les vrais prix en gourdes (le jour où le propriétaire les donne, on retire cette conversion).
+export const EUR_TO_HTG = 150;
+const htg = (eurCents: number, step = 5): number => Math.round((eurCents * EUR_TO_HTG) / 100 / step) * step;
+const GARMENT_SURCHARGE = Object.fromEntries(Object.entries({ XS: 0, S: 0, M: 0, L: 100, XL: 200, '2XL': 300, '3XL': 400 }).map(([k, v]) => [k, htg(v)]));
 const TIERS = [
   { minQty: 1, discountPct: 0 }, { minQty: 6, discountPct: 8 }, { minQty: 13, discountPct: 12 },
   { minQty: 25, discountPct: 18 }, { minQty: 50, discountPct: 22 },
 ];
-const pricingOf = (basePriceCents: number, sizes: boolean, perDm2Cents = 18): PricingRules => ({
-  currency: 'EUR',
-  basePriceCents,
+const pricingOf = (basePriceEurCents: number, sizes: boolean, perDm2EurCents = 18): PricingRules => ({
+  currency: 'HTG',
+  basePriceCents: htg(basePriceEurCents),
   sizeSurchargeCents: sizes ? GARMENT_SURCHARGE : {},
   colorSurchargeCents: {},
   methods: {
-    dtf: { setupCents: 0, baseCents: 180, perDm2Cents: 22 },
-    dtg: { setupCents: 0, baseCents: 250, perDm2Cents: 28 },
-    sublimation: { setupCents: 0, baseCents: 150, perDm2Cents },
-    screen: { setupCents: 1500, baseCents: 120, perDm2Cents: 15 },
-    vinyl: { setupCents: 300, baseCents: 100, perDm2Cents: 10 },
-    embroidery: { setupCents: 900, baseCents: 300, perDm2Cents: 40 },
+    dtf: { setupCents: 0, baseCents: htg(180), perDm2Cents: htg(22, 1) },
+    dtg: { setupCents: 0, baseCents: htg(250), perDm2Cents: htg(28, 1) },
+    sublimation: { setupCents: 0, baseCents: htg(150), perDm2Cents: htg(perDm2EurCents, 1) },
+    screen: { setupCents: htg(1500), baseCents: htg(120), perDm2Cents: htg(15, 1) },
+    vinyl: { setupCents: htg(300), baseCents: htg(100), perDm2Cents: htg(10, 1) },
+    embroidery: { setupCents: htg(900), baseCents: htg(300), perDm2Cents: htg(40, 1) },
   },
   tiers: TIERS,
   minQty: 1,
@@ -242,7 +247,7 @@ export const BAG: ProductDef = {
   zones: single(300, 340, 'Face du sac'), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(990, false),
 };
 
-export const CATALOG_REV = 4;
+export const CATALOG_REV = 5;
 export const PRODUCTS: Record<string, ProductDef> = {
   tshirt: TSHIRT, sweat: SWEATSHIRT, hoodie: HOODIE, polo: POLO, 'polo-femme': POLO_FEMME, chemise: CHEMISE, short: SHORT, body: BODY,
   bob: BUCKET_HAT, casquette: CAP, gourde: BOTTLE, mug: MUG, sac: BAG, rollup: ROLLUP,

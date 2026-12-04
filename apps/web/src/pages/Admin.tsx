@@ -206,8 +206,8 @@ function ProductEditor({ product, onClose, onSaved }: { product: ProductDef; onC
       <div className="space-y-3">
         <Field label="Nom" htmlFor="p-name"><Input id="p-name" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /></Field>
         <Field label="Description" htmlFor="p-desc"><Textarea id="p-desc" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} /></Field>
-        <Field label="Prix de base (centimes)" htmlFor="p-price" hint={formatMoney(Math.round(draft.basePriceCents))}>
-          <Input id="p-price" type="number" min={0} step={10} value={draft.basePriceCents} onChange={e => setDraft({ ...draft, basePriceCents: Number(e.target.value) || 0 })} />
+        <Field label="Prix de base (HTG)" htmlFor="p-price" hint={formatMoney(Math.round(draft.basePriceCents))}>
+          <Input id="p-price" type="number" min={0} step={5} value={draft.basePriceCents} onChange={e => setDraft({ ...draft, basePriceCents: Number(e.target.value) || 0 })} />
         </Field>
         <label className="flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm">
           <input type="checkbox" checked={draft.active} onChange={e => setDraft({ ...draft, active: e.target.checked })} /> Produit actif et visible au catalogue

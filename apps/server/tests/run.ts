@@ -5,10 +5,14 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { once } from 'node:events';
-import { TSHIRT, emptyDocument, addLayer, makeShape, makeImage, printedZones, productionPixels } from '@dprinting/core';
+import { TSHIRT, formatMoney, emptyDocument, addLayer, makeShape, makeImage, printedZones, productionPixels } from '@dprinting/core';
 import { buildApp } from '../src/app';
 import { hashPassword } from '../src/auth';
 import { loadConfig } from '../src/config';
+
+// Prix de référence tirés du catalogue (gourdes) : une zone de 1 dm² en sublimation/DTF, sans remise.
+const DTF = TSHIRT.pricing.methods.dtf!;
+const UNIT = TSHIRT.pricing.basePriceCents + DTF.baseCents + DTF.perDm2Cents;
 import { migrate, openDatabase, seedProducts } from '../src/db';
 import { crc32, inspectImage, withPngDpi } from '../src/png';
 import { createStorage } from '../src/storage';
@@ -134,14 +138,16 @@ try {
   await t('devis : recalcul serveur, remises et libellés', async () => {
     const one = await call('/api/quotes', { method: 'POST', body: quoteBody() });
     assert.equal(one.status, 200);
-    // 1190 + (180 + 1 dm² × 22) = 1392
-    assert.equal(one.json.unitPriceCents, 1392);
-    assert.equal(one.json.totalCents, 1392);
-    assert.equal(one.json.display.totalLabel.replace(/\s/g, ' '), '13,92 €');
+    // prix du produit + (base d'impression + 1 dm² × prix au dm²), pris dans le catalogue (gourdes)
+    assert.equal(one.json.unitPriceCents, UNIT);
+    assert.equal(one.json.totalCents, UNIT);
+    assert.equal(one.json.display.totalLabel.replace(/\s/g, ' '), formatMoney(UNIT).replace(/\s/g, ' '));
+    assert.match(one.json.display.totalLabel, /HTG$/);
 
     const six = await call('/api/quotes', { method: 'POST', body: quoteBody({ variants: [{ colorId: 'white', sizeId: 'L', quantity: 6 }] }) });
     assert.equal(six.json.discountPct, 8);
-    assert.equal(six.json.totalCents, Math.round((1190 + 100 + 202) * 6 * 0.92));
+    const subSix = (UNIT + TSHIRT.pricing.sizeSurchargeCents.L) * 6;
+    assert.equal(six.json.totalCents, subSix - Math.round((subSix * 8) / 100));
   });
 
   await t('devis : méthode non commandable et données invalides refusées', async () => {
@@ -242,8 +248,8 @@ try {
     assert.ok(order.number >= 1);
     assert.equal(order.status, 'pending');
     assert.equal(order.items[0].quantity, 2);
-    assert.equal(order.items[0].unitPriceCents, 1392);
-    assert.equal(order.totalCents, 2784);
+    assert.equal(order.items[0].unitPriceCents, UNIT);
+    assert.equal(order.totalCents, UNIT * 2);
     assert.equal(order.items[0].previews.length, 2);
     assert.ok(order.items[0].previews.every((p: Json) => p.url.startsWith('http')));
     assert.equal(order.items[0].designDocument.version, 1);
@@ -324,11 +330,11 @@ try {
     const put = await call('/api/admin/products/tshirt', { method: 'PUT', cookie, csrf: true, body: edited });
     assert.equal(put.status, 200, JSON.stringify(put.json));
     const q = await call('/api/quotes', { method: 'POST', body: quoteBody() });
-    assert.equal(q.json.unitPriceCents, 2000 + 202);
+    assert.equal(q.json.unitPriceCents, 2000 + DTF.baseCents + DTF.perDm2Cents);
     const restore = await call('/api/admin/products/tshirt', { method: 'PUT', cookie, csrf: true, body: product });
     assert.equal(restore.status, 200);
     const again = await call('/api/quotes', { method: 'POST', body: quoteBody() });
-    assert.equal(again.json.unitPriceCents, 1392);
+    assert.equal(again.json.unitPriceCents, UNIT);
   });
 
   await t('admin : une zone plus grande que le tissu est refusée', async () => {

@@ -69,7 +69,7 @@ const methodPricingSchema = z.object({
 }).strict();
 
 const pricingSchema = z.object({
-  currency: z.literal('EUR'),
+  currency: z.literal('HTG'),
   basePriceCents: cents,
   sizeSurchargeCents: z.record(z.string().min(1).max(10), cents),
   colorSurchargeCents: z.record(slug, cents),

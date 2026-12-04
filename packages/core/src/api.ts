@@ -128,7 +128,7 @@ export type OrderRecord = {
   status: OrderStatus;
   customer: CustomerInfo;
   items: OrderItemSnapshot[];
-  currency: 'EUR';
+  currency: 'HTG';
   subtotalCents: number;
   discountCents: number;
   shippingCents: number;
