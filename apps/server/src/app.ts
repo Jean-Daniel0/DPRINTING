@@ -25,12 +25,16 @@ export function buildApp({ config, sql, storage }: Deps): Express {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
+  // Les images importées sont servies par des URL signées du stockage (Supabase) : leur origine doit être autorisée pour s'afficher.
+  const storageOrigin = (() => { try { return config.supabase ? new URL(config.supabase.url).origin : ''; } catch { return ''; } })();
+  const csp = `default-src 'self'; img-src 'self' data: blob:${storageOrigin ? ` ${storageOrigin}` : ''}; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
+
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+    res.setHeader('Content-Security-Policy', csp);
     if (config.nodeEnv === 'production' && (req.secure || req.headers['x-forwarded-proto'] === 'https')) {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }

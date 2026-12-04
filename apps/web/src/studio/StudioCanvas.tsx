@@ -36,6 +36,7 @@ function dashedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numb
 export function StudioCanvas({ zone, productId, view, layers, selectedId, zoom, urls, onSelect, onUpdate }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const overlayRef = useRef<HTMLCanvasElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const [size, setSize] = useState({ width: 640, height: 520 });
   const [guides, setGuides] = useState<Guide[]>([]);
@@ -61,11 +62,26 @@ export function StudioCanvas({ zone, productId, view, layers, selectedId, zoom, 
     return () => observer.disconnect();
   }, []);
 
-  // Le facteur de zoom s'appuie sur la place disponible : aucune déformation, uniquement une échelle.
-  const fit = Math.min((size.width - 44) / zone.widthMm, (size.height - 44) / zone.heightMm);
-  const ppm = Math.max(0.25, fit * zoom);
+  // Sur un produit à plat (tout sauf les objets qui font le tour), on édite directement sur la photo du produit :
+  // le design est posé dessus (même rendu que l'aperçu) et la zone imprimable se place dans la photo.
+  const mock = productId ? mockupFor({ id: productId }, view ?? 'face') : null;
+  const photoMode = Boolean(mock && mock.warp !== 'cylinder');
+  let ppm: number;
+  let photoScale = 0;
+  if (photoMode && mock) {
+    const fitPhoto = Math.min((size.width - 24) / mock.width, Math.max(size.height - 24, 480) / mock.height);
+    photoScale = Math.max(0.1, fitPhoto * zoom);
+    ppm = Math.max(0.25, (photoScale * (mock.bbox[2] - mock.bbox[0])) / zone.widthMm);
+  } else {
+    // Le facteur de zoom s'appuie sur la place disponible : aucune déformation, uniquement une échelle.
+    const fit = Math.min((size.width - 44) / zone.widthMm, (size.height - 44) / zone.heightMm);
+    ppm = Math.max(0.25, fit * zoom);
+  }
   const cssWidth = Math.max(1, Math.round(zone.widthMm * ppm));
   const cssHeight = Math.max(1, Math.round(zone.heightMm * ppm));
+  const box = photoMode && mock
+    ? { w: Math.round(mock.width * photoScale), h: Math.round(mock.height * photoScale), ox: Math.round(mock.bbox[0] * photoScale), oy: Math.round(mock.bbox[1] * photoScale) }
+    : { w: cssWidth, h: cssHeight, ox: 0, oy: 0 };
   const selected = useMemo(() => layers.find(l => l.id === selectedId) ?? null, [layers, selectedId]);
 
   useEffect(() => {
@@ -79,29 +95,31 @@ export function StudioCanvas({ zone, productId, view, layers, selectedId, zoom, 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssWidth, cssHeight);
 
-    // Fond du vêtement (le damier CSS reste visible hors de la zone utile).
-    ctx.fillStyle = 'rgba(255,255,255,0.72)';
-    ctx.fillRect(0, 0, cssWidth, cssHeight);
+    if (!photoMode) {
+      // Fond du vêtement (le damier CSS reste visible hors de la zone utile).
+      ctx.fillStyle = 'rgba(255,255,255,0.72)';
+      ctx.fillRect(0, 0, cssWidth, cssHeight);
 
-    // Grille millimétrique.
-    ctx.save();
-    for (let x = 10; x < zone.widthMm; x += 10) {
-      ctx.strokeStyle = x % 50 === 0 ? 'rgba(10,13,20,0.10)' : 'rgba(10,13,20,0.045)';
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(Math.round(x * ppm) + 0.5, 0); ctx.lineTo(Math.round(x * ppm) + 0.5, cssHeight); ctx.stroke();
+      // Grille millimétrique.
+      ctx.save();
+      for (let x = 10; x < zone.widthMm; x += 10) {
+        ctx.strokeStyle = x % 50 === 0 ? 'rgba(10,13,20,0.10)' : 'rgba(10,13,20,0.045)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(Math.round(x * ppm) + 0.5, 0); ctx.lineTo(Math.round(x * ppm) + 0.5, cssHeight); ctx.stroke();
+      }
+      for (let y = 10; y < zone.heightMm; y += 10) {
+        ctx.strokeStyle = y % 50 === 0 ? 'rgba(10,13,20,0.10)' : 'rgba(10,13,20,0.045)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(0, Math.round(y * ppm) + 0.5); ctx.lineTo(cssWidth, Math.round(y * ppm) + 0.5); ctx.stroke();
+      }
+      ctx.restore();
     }
-    for (let y = 10; y < zone.heightMm; y += 10) {
-      ctx.strokeStyle = y % 50 === 0 ? 'rgba(10,13,20,0.10)' : 'rgba(10,13,20,0.045)';
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(0, Math.round(y * ppm) + 0.5); ctx.lineTo(cssWidth, Math.round(y * ppm) + 0.5); ctx.stroke();
-    }
-    ctx.restore();
 
     // Rendu réel des calques, par le même moteur que la 3D et l'export.
     renderLayers(ctx, layers, id => peekImage(id) ?? null, ppm);
 
     // Repère : ce qui est grisé sort du produit (ou reste caché autour de la gourde) et ne sera pas visible.
-    if (silhouette) {
+    if (silhouette && !photoMode) {
       const tmp = document.createElement('canvas');
       tmp.width = Math.round(cssWidth * dpr);
       tmp.height = Math.round(cssHeight * dpr);
@@ -123,6 +141,20 @@ export function StudioCanvas({ zone, productId, view, layers, selectedId, zoom, 
       }
     }
 
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layers, cssWidth, cssHeight, ppm, zone.widthMm, zone.heightMm, version, urls, silhouette, photoMode]);
+
+  // Calque d'interaction : marge de sécurité, guides et poignées, au-dessus du produit (jamais mélangés à la photo).
+  useEffect(() => {
+    const canvas = overlayRef.current;
+    if (!canvas) return;
+    const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    canvas.width = Math.round(box.w * dpr);
+    canvas.height = Math.round(box.h * dpr);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, box.ox * dpr, box.oy * dpr);
+    ctx.clearRect(-box.ox, -box.oy, box.w, box.h);
     // Marge de sécurité à 10 mm.
     ctx.strokeStyle = 'rgba(217,165,47,0.75)';
     ctx.lineWidth = 1;
@@ -172,11 +204,11 @@ export function StudioCanvas({ zone, productId, view, layers, selectedId, zoom, 
       ctx.stroke();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layers, selected, selectedId, guides, cssWidth, cssHeight, ppm, zone.widthMm, zone.heightMm, version, urls, silhouette]);
+  }, [selected, selectedId, guides, cssWidth, cssHeight, box.w, box.h, box.ox, box.oy, ppm, zone.widthMm, zone.heightMm]);
 
   const pointOf = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
-    return { x: (event.clientX - rect.left) / ppm, y: (event.clientY - rect.top) / ppm };
+    return { x: (event.clientX - rect.left - box.ox) / ppm, y: (event.clientY - rect.top - box.oy) / ppm };
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -251,13 +283,30 @@ export function StudioCanvas({ zone, productId, view, layers, selectedId, zoom, 
   return (
     <div ref={hostRef} className="relative flex min-h-[320px] w-full flex-1 items-center justify-center overflow-auto p-4 sm:p-6">
       <div
-        className="relative shrink-0 checker shadow-lift"
-        style={{ width: cssWidth, height: cssHeight, touchAction: 'none' }}
+        className={photoMode ? 'relative shrink-0 rounded-2xl bg-[#efece5] shadow-lift' : 'relative shrink-0 checker shadow-lift'}
+        style={{ width: box.w, height: box.h, touchAction: 'none' }}
       >
+        {photoMode && mock ? (
+          <img src={mock.photo} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none" />
+        ) : null}
         <canvas
           ref={canvasRef}
-          className="absolute inset-0 block h-full w-full touch-none"
-          style={{ width: cssWidth, height: cssHeight }}
+          className="pointer-events-none absolute block"
+          style={{
+            left: box.ox, top: box.oy, width: cssWidth, height: cssHeight,
+            ...(photoMode && mock ? {
+              mixBlendMode: 'multiply', filter: 'brightness(1.12)',
+              WebkitMaskImage: `url(${mock.zone})`, maskImage: `url(${mock.zone})`,
+              WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat',
+              WebkitMaskSize: `${box.w}px ${box.h}px`, maskSize: `${box.w}px ${box.h}px`,
+              WebkitMaskPosition: `${-box.ox}px ${-box.oy}px`, maskPosition: `${-box.ox}px ${-box.oy}px`,
+            } : {}),
+          }}
+        />
+        <canvas
+          ref={overlayRef}
+          className="absolute inset-0 block touch-none"
+          style={{ width: box.w, height: box.h }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
@@ -265,9 +314,11 @@ export function StudioCanvas({ zone, productId, view, layers, selectedId, zoom, 
           role="img"
           aria-label={`Zone d'impression ${zone.label}, ${zone.widthMm} par ${zone.heightMm} millimètres`}
         />
-        <span className="pointer-events-none absolute -top-6 left-0 text-[10px] font-semibold uppercase tracking-wider text-ink-400">
-          {zone.widthMm} × {zone.heightMm} mm
-        </span>
+        {photoMode ? null : (
+          <span className="pointer-events-none absolute -top-6 left-0 text-[10px] font-semibold uppercase tracking-wider text-ink-400">
+            {zone.widthMm} × {zone.heightMm} mm
+          </span>
+        )}
       </div>
     </div>
   );

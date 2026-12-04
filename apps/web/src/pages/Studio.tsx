@@ -668,7 +668,7 @@ export function Studio({ id }: { id: string }) {
             <button type="button" onClick={() => setInspectorOpen(true)} disabled={!selectedLayer} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-[11px] font-semibold disabled:opacity-40"><SlidersHorizontal size={14} /> Réglages</button>
           </div>
           <p className="hidden text-[10px] font-medium text-ink-400 xl:block">
-            {selectedLayer ? `${selectedLayer.name} · ${Math.round(selectedLayer.width)} × ${Math.round(selectedLayer.height)} mm` : 'Glissez les calques · poignées pour redimensionner · zone grisée : non visible sur le produit'}
+            {selectedLayer ? `${selectedLayer.name} · ${Math.round(selectedLayer.width)} × ${Math.round(selectedLayer.height)} mm` : 'Votre design s’affiche directement sur le produit · glissez les calques · poignées pour redimensionner'}
           </p>
         </div>
         <div className="flex min-h-[380px] flex-1 xl:h-[calc(100dvh-260px)] xl:max-h-[820px] xl:min-h-[520px]">
