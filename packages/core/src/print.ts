@@ -22,7 +22,8 @@ const round1 = (v: number): number => Math.round(v * 10) / 10;
  * Zones qui seront réellement imprimées : uniquement celles qui contiennent du contenu visible.
  * Les dimensions sont celles du contenu (arrondies à 0,1 mm), jamais celles de la zone maximale.
  */
-export function printedZones(doc: DesignDocument, product: ProductDef, dpi = 300): PrintedZone[] {
+export function printedZones(doc: DesignDocument, product: ProductDef, requestedDpi = 300): PrintedZone[] {
+  const dpi = Math.min(requestedDpi, product.printDpi ?? requestedDpi);
   const out: PrintedZone[] = [];
   for (const zone of product.zones) {
     const layers: Layer[] = doc.zones[zone.id]?.layers ?? [];

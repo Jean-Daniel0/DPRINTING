@@ -99,13 +99,82 @@ export const MOCKUPS: Record<string, Partial<Record<'face' | 'back', MockupView>
     "face": {
       "photo": "/mockups/polo-face.webp",
       "zone": "/mockups/polo-face-zone.png",
-      "width": 648,
-      "height": 800,
+      "width": 536,
+      "height": 1100,
       "bbox": [
-        22,
-        165,
-        625,
-        778
+        32,
+        313,
+        503,
+        889
+      ],
+      "warp": "none"
+    },
+    "back": {
+      "photo": "/mockups/polo-back.webp",
+      "zone": "/mockups/polo-back-zone.png",
+      "width": 542,
+      "height": 1100,
+      "bbox": [
+        33,
+        291,
+        510,
+        909
+      ],
+      "warp": "none"
+    }
+  },
+  "polo-femme": {
+    "face": {
+      "photo": "/mockups/polo-femme-face.webp",
+      "zone": "/mockups/polo-femme-face-zone.png",
+      "width": 569,
+      "height": 1100,
+      "bbox": [
+        82,
+        326,
+        529,
+        859
+      ],
+      "warp": "none"
+    },
+    "back": {
+      "photo": "/mockups/polo-femme-back.webp",
+      "zone": "/mockups/polo-femme-back-zone.png",
+      "width": 573,
+      "height": 1100,
+      "bbox": [
+        38,
+        299,
+        527,
+        869
+      ],
+      "warp": "none"
+    }
+  },
+  "chemise": {
+    "face": {
+      "photo": "/mockups/chemise-face.webp",
+      "zone": "/mockups/chemise-face-zone.png",
+      "width": 579,
+      "height": 1100,
+      "bbox": [
+        50,
+        322,
+        549,
+        858
+      ],
+      "warp": "none"
+    },
+    "back": {
+      "photo": "/mockups/chemise-back.webp",
+      "zone": "/mockups/chemise-back-zone.png",
+      "width": 515,
+      "height": 1100,
+      "bbox": [
+        38,
+        292,
+        483,
+        901
       ],
       "warp": "none"
     }
@@ -142,26 +211,26 @@ export const MOCKUPS: Record<string, Partial<Record<'face' | 'back', MockupView>
     "face": {
       "photo": "/mockups/body-face.webp",
       "zone": "/mockups/body-face-zone.png",
-      "width": 600,
+      "width": 528,
       "height": 1100,
       "bbox": [
-        211,
-        308,
-        478,
-        866
+        98,
+        281,
+        393,
+        873
       ],
       "warp": "none"
     },
     "back": {
       "photo": "/mockups/body-back.webp",
       "zone": "/mockups/body-back-zone.png",
-      "width": 528,
+      "width": 533,
       "height": 1100,
       "bbox": [
-        107,
-        514,
-        333,
-        851
+        130,
+        271,
+        355,
+        838
       ],
       "warp": "none"
     }
@@ -237,6 +306,21 @@ export const MOCKUPS: Record<string, Partial<Record<'face' | 'back', MockupView>
         139,
         446,
         626
+      ],
+      "warp": "none"
+    }
+  },
+  "rollup": {
+    "face": {
+      "photo": "/mockups/rollup-face.webp",
+      "zone": "/mockups/rollup-face-zone.png",
+      "width": 695,
+      "height": 1100,
+      "bbox": [
+        234,
+        280,
+        471,
+        874
       ],
       "warp": "none"
     }

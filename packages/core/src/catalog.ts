@@ -51,6 +51,8 @@ export type ProductDef = {
   views: ('face' | 'back')[];
   /** Révision du catalogue d'origine : un produit enregistré avec une révision plus ancienne est remplacé au démarrage. */
   rev?: number;
+  /** Résolution maximale du fichier d'impression (grands formats : le fichier reste dans des dimensions raisonnables). */
+  printDpi?: number;
   active: boolean;
   materials: MaterialId[];
   defaultMaterial: MaterialId;
@@ -215,9 +217,18 @@ const garment = (id: string, name: string, description: string, zones: PrintZone
   materials: ['polyester'], defaultMaterial: 'polyester', methods: SUBLIMATION_ONLY, zones, colors: WHITE_ONLY,
   sizes: sizes ? GARMENT_SIZES : [], pricing: pricingOf(price, sizes),
 });
-export const POLO = garment('polo', 'Polo', 'Polo blanc à col, en polyester pour sublimation. Impression sur le devant, col exclu.', single(480, 490, 'Devant'), 1590, ['face']);
+export const POLO = garment('polo', 'Polo', 'Polo blanc à col, en polyester pour sublimation. Impression devant et dos, col exclu.', sides(518, 634, [525, 680]), 1590, ['face', 'back']);
 export const SHORT = garment('short', 'Short', 'Short de bain blanc à cordon, en polyester pour sublimation. Impression devant et dos.', sides(400, 410, [390, 410]), 1590, ['face', 'back']);
-export const BODY = garment('body', 'Body', 'Body blanc à fines bretelles, en polyester stretch pour sublimation. Impression devant et dos.', sides(260, 540, [220, 330]), 1890, ['face', 'back']);
+export const BODY = garment('body', 'Body', 'Body blanc à fines bretelles, en polyester stretch pour sublimation. Impression devant et dos.', sides(266, 533, [203, 510]), 1890, ['face', 'back']);
+export const POLO_FEMME = garment('polo-femme', 'Polo femme', 'Polo blanc coupe femme, en polyester pour sublimation. Impression devant et dos, col exclu.', sides(492, 586, [538, 627]), 1590, ['face', 'back']);
+export const CHEMISE = garment('chemise', 'Chemise', 'Chemise blanche à manches longues, en polyester pour sublimation. Impression devant et dos, col exclu.', sides(524, 563, [467, 639]), 2190, ['face', 'back']);
+export const ROLLUP: ProductDef = {
+  id: 'rollup', name: 'Roll-up', description: 'Roll-up 85 × 200 cm en toile polyester, avec enrouleur aluminium. Impression grand format (résolution 50 DPI, adaptée à une vue à distance).',
+  category: 'Affichage', model: 'rollup', views: ['face'], active: true,
+  materials: ['polyester'], defaultMaterial: 'polyester', methods: SUBLIMATION_ONLY,
+  zones: single(850, 2130, 'Toile'), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(4900, false, 4),
+  printDpi: 50,
+};
 export const MUG: ProductDef = {
   id: 'mug', name: 'Mug', description: 'Mug blanc en céramique, 330 ml, pour sublimation. Le motif fait le tour du mug.',
   category: 'Accessoires', model: 'mug', views: ['face'], active: true,
@@ -231,10 +242,10 @@ export const BAG: ProductDef = {
   zones: single(300, 340, 'Face du sac'), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(990, false),
 };
 
-export const CATALOG_REV = 2;
+export const CATALOG_REV = 3;
 export const PRODUCTS: Record<string, ProductDef> = {
-  tshirt: TSHIRT, sweat: SWEATSHIRT, hoodie: HOODIE, polo: POLO, short: SHORT, body: BODY,
-  bob: BUCKET_HAT, casquette: CAP, gourde: BOTTLE, mug: MUG, sac: BAG,
+  tshirt: TSHIRT, sweat: SWEATSHIRT, hoodie: HOODIE, polo: POLO, 'polo-femme': POLO_FEMME, chemise: CHEMISE, short: SHORT, body: BODY,
+  bob: BUCKET_HAT, casquette: CAP, gourde: BOTTLE, mug: MUG, sac: BAG, rollup: ROLLUP,
 };
 
 /** Luminosité perçue 0..1 d'une couleur #rrggbb. */

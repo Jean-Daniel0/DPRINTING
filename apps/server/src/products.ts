@@ -10,12 +10,15 @@ const MAX_ZONE_WIDTH_MM = 800;
 const MAX_ZONE_HEIGHT_MM = 900;
 
 export function assertZonesFit(product: ProductDef): void {
+  // Un produit grand format (résolution plafonnée) peut dépasser ces limites tant que le fichier reste sous 6000 px.
+  const maxW = product.printDpi ? (6000 * 25.4) / product.printDpi : MAX_ZONE_WIDTH_MM;
+  const maxH = product.printDpi ? (6000 * 25.4) / product.printDpi : MAX_ZONE_HEIGHT_MM;
   for (const z of product.zones) {
     if (z.panel !== 'front' && z.panel !== 'back') {
       throw badRequest('ZONE_PANEL', `Le panneau « ${z.panel} » n’est pas pris en charge.`);
     }
-    if (z.widthMm > MAX_ZONE_WIDTH_MM) throw badRequest('ZONE_TOO_WIDE', `La zone « ${z.label} » (${z.widthMm} mm) dépasse ${MAX_ZONE_WIDTH_MM} mm de large.`);
-    if (z.heightMm > MAX_ZONE_HEIGHT_MM) throw badRequest('ZONE_TOO_TALL', `La zone « ${z.label} » (${z.heightMm} mm) dépasse ${MAX_ZONE_HEIGHT_MM} mm de haut.`);
+    if (z.widthMm > maxW) throw badRequest('ZONE_TOO_WIDE', `La zone « ${z.label} » (${z.widthMm} mm) dépasse ${Math.round(maxW)} mm de large.`);
+    if (z.heightMm > maxH) throw badRequest('ZONE_TOO_TALL', `La zone « ${z.label} » (${z.heightMm} mm) dépasse ${Math.round(maxH)} mm de haut.`);
   }
 }
 

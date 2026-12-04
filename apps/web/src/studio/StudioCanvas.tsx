@@ -71,7 +71,7 @@ export function StudioCanvas({ zone, productId, view, layers, selectedId, zoom, 
   if (photoMode && mock) {
     const fitPhoto = Math.min((size.width - 24) / mock.width, Math.max(size.height - 24, 480) / mock.height);
     photoScale = Math.max(0.1, fitPhoto * zoom);
-    ppm = Math.max(0.25, (photoScale * (mock.bbox[2] - mock.bbox[0])) / zone.widthMm);
+    ppm = Math.max(0.02, (photoScale * (mock.bbox[2] - mock.bbox[0])) / zone.widthMm);
   } else {
     // Le facteur de zoom s'appuie sur la place disponible : aucune déformation, uniquement une échelle.
     const fit = Math.min((size.width - 44) / zone.widthMm, (size.height - 44) / zone.heightMm);

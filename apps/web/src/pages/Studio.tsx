@@ -314,7 +314,7 @@ export function Studio({ id }: { id: string }) {
       registerAsset(asset.id, asset.url);
       setUrls(current => ({ ...current, [asset.id]: asset.url }));
       await loadImage(asset.id, asset.url);
-      const maxMm = Math.min(220, zone.widthMm * 0.72, zone.heightMm * 0.6);
+      const maxMm = Math.min(Math.max(220, zone.widthMm * 0.45), zone.widthMm * 0.72, zone.heightMm * 0.6);
       const layer = constrainToZone(
         makeImage(asset.id, asset.width, asset.height, zone.widthMm / 2, zone.heightMm / 2, maxMm, file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image'),
         zone,
@@ -706,7 +706,7 @@ export function Studio({ id }: { id: string }) {
         </div>
         <div className="hidden items-center gap-2 sm:flex">
           <Badge tone="cobalt">Prix serveur</Badge>
-          <Badge tone="mint">PNG {PRINT_METHODS[method].minDpi} DPI</Badge>
+          <Badge tone="mint">PNG {Math.min(PRINT_METHODS[method].minDpi, product.printDpi ?? PRINT_METHODS[method].minDpi)} DPI</Badge>
         </div>
       </div>
 

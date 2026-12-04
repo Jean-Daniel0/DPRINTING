@@ -12,7 +12,7 @@ import { Badge, Button, Notice, SectionTitle, Spinner } from '../components/ui';
 import { MockupViewer } from '../components/MockupViewer';
 import { demoDesigns, useDemoLogo } from '../lib/demo';
 
-const ORDER = ['hoodie', 'sweat', 'tshirt', 'polo', 'short', 'body', 'mug', 'gourde', 'casquette', 'bob', 'sac'];
+const ORDER = ['hoodie', 'sweat', 'tshirt', 'polo', 'polo-femme', 'chemise', 'short', 'body', 'mug', 'gourde', 'casquette', 'bob', 'sac', 'rollup'];
 
 const STEPS = [
   { n: '01', title: 'Composez votre design', text: 'Texte, formes et images sont placés sur toute la surface du produit. Les dimensions sont réelles, en millimètres, avec guides et aimantation.', icon: Ruler },

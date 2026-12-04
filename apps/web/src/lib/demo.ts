@@ -23,6 +23,12 @@ const PLACEMENT: Record<string, Placement> = {
   sweat: { cx: 0.5, cy: 0.42, w: 0.48 },
   tshirt: { cx: 0.5, cy: 0.4, w: 0.46 },
   polo: { cx: 0.66, cy: 0.19, w: 0.2 },
+  'polo-femme': { cx: 0.66, cy: 0.19, w: 0.2 },
+  chemise: { cx: 0.66, cy: 0.2, w: 0.18 },
+  rollup: { cx: 0.5, cy: 0.4, w: 0.7 },
+  'polo:back': { cx: 0.5, cy: 0.3, w: 0.45 },
+  'polo-femme:back': { cx: 0.5, cy: 0.3, w: 0.45 },
+  'chemise:back': { cx: 0.5, cy: 0.3, w: 0.45 },
   casquette: { cx: 0.5, cy: 0.33, w: 0.5 },
   bob: { cx: 0.5, cy: 0.31, w: 0.38 },
   short: { cx: 0.8, cy: 0.74, w: 0.33 },
@@ -40,7 +46,7 @@ export function demoDesigns(product: Pick<ProductDef, 'id' | 'zones'>, logo: HTM
     canvas.height = Math.round(zone.heightMm * ppm);
     const ctx = canvas.getContext('2d');
     if (!ctx) continue;
-    const place = zone.wrap ? { cx: 0.5, cy: 0.5, w: 0.3 } : (PLACEMENT[product.id] ?? { cx: 0.5, cy: 0.5, w: 0.5 });
+    const place = zone.wrap ? { cx: 0.5, cy: 0.5, w: 0.3 } : (PLACEMENT[`${product.id}:${zone.id}`] ?? PLACEMENT[product.id] ?? { cx: 0.5, cy: 0.5, w: 0.5 });
     const w = canvas.width * place.w;
     const h = w * (logo.height / logo.width);
     ctx.imageSmoothingQuality = 'high';

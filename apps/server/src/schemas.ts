@@ -91,6 +91,7 @@ export const productSchema = z.object({
   model: slug,
   views: z.array(z.enum(['face', 'back'])).min(1).max(2),
   rev: z.number().int().min(0).max(1000).optional(),
+  printDpi: z.number().int().min(30).max(600).optional(),
   active: z.boolean(),
   materials: z.array(materialEnum).min(1).max(4),
   defaultMaterial: materialEnum,
@@ -98,8 +99,8 @@ export const productSchema = z.object({
   zones: z.array(z.object({
     id: slug,
     label: z.string().trim().min(1).max(60),
-    widthMm: z.number().positive().max(1000),
-    heightMm: z.number().positive().max(1000),
+    widthMm: z.number().positive().max(3000),
+    heightMm: z.number().positive().max(3000),
     panel: z.enum(['front', 'back', 'sleeveL', 'sleeveR', 'surface']),
     wrap: z.boolean().optional(),
     offsetTopMm: z.number().min(0).max(1000),
