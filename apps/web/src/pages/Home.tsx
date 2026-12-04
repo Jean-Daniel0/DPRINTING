@@ -26,25 +26,19 @@ function ProductCard({ product, logo }: { product: ProductDef; logo: HTMLImageEl
   const [view, setView] = useState<PreviewView>('face');
   const hasBack = product.views.includes('back');
   return (
-    <article
-      className="group flex flex-col overflow-hidden rounded-2xl border border-ink-200 bg-white transition hover:-translate-y-0.5 hover:shadow-lift"
+    <Link
+      to={`/produit/${product.id}`}
+      aria-label={`${product.name} — voir le produit`}
+      className="group flex flex-col overflow-hidden rounded-xl border border-ink-200 bg-white transition hover:border-cobalt hover:shadow-soft"
       onMouseEnter={() => hasBack && setView('back')}
       onMouseLeave={() => setView('face')}
     >
-      <Link to={`/produit/${product.id}`} aria-label={`Voir ${product.name}`} className="relative block">
-        <MockupViewer product={product} view={view} showControls={false} designs={designs} className="aspect-[4/5] w-full rounded-none" />
-        {hasBack ? <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-ink-600">Devant + dos</span> : null}
-      </Link>
-      <div className="flex flex-1 flex-col gap-2 p-3 sm:p-4">
-        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-400">{product.category}</p>
-        <h3 className="font-display text-base uppercase leading-tight tracking-tight sm:text-lg">{product.name}</h3>
-        <p className="font-display text-lg sm:text-xl">
-          <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-ink-400">Dès</span>
-          {price !== null ? formatMoney(price) : '—'}
-        </p>
-        <Link to={`/studio/${product.id}`} className="mt-auto pt-1"><Button size="sm" block>Personnaliser <ArrowRight size={15} /></Button></Link>
+      <MockupViewer product={product} view={view} showControls={false} designs={designs} className="aspect-[5/6] w-full rounded-none" />
+      <div className="flex flex-col gap-0.5 p-3">
+        <h3 className="truncate text-sm font-semibold text-ink-900">{product.name}</h3>
+        <p className="font-display text-base text-cobalt sm:text-lg">{price !== null ? formatMoney(price) : '—'}</p>
       </div>
-    </article>
+    </Link>
   );
 }
 
@@ -160,7 +154,7 @@ export function Home() {
           {error ? <Notice tone="danger" title="Catalogue indisponible">{error}</Notice> : null}
           {!products && !error ? <div className="py-10"><Spinner label="Chargement du catalogue…" /></div> : null}
           {products && shown.length === 0 ? <p className="py-10 text-center text-sm text-ink-500">Aucun produit ne correspond à votre recherche.</p> : null}
-          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {shown.map(product => <ProductCard key={product.id} product={product} logo={logo} />)}
           </div>
         </div>
