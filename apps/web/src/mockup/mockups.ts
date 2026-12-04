@@ -170,13 +170,13 @@ export const MOCKUPS: Record<string, Partial<Record<'face' | 'back', MockupView>
     "face": {
       "photo": "/mockups/bob-face.webp",
       "zone": "/mockups/bob-face-zone.png",
-      "width": 391,
-      "height": 378,
+      "width": 676,
+      "height": 490,
       "bbox": [
-        11,
-        11,
-        380,
-        367
+        19,
+        19,
+        657,
+        471
       ],
       "warp": "none"
     }

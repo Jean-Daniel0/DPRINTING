@@ -170,7 +170,7 @@ export const BUCKET_HAT: ProductDef = {
   materials: ['polyester'],
   defaultMaterial: 'polyester',
   methods: SUBLIMATION_ONLY,
-  zones: single(300, 290, 'Bob'),
+  zones: single(360, 255, 'Bob'),
   colors: WHITE_ONLY,
   sizes: [],
   pricing: pricingOf(1190, false),

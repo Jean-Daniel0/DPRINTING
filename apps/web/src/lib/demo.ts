@@ -24,8 +24,8 @@ const PLACEMENT: Record<string, Placement> = {
   tshirt: { cx: 0.5, cy: 0.4, w: 0.46 },
   polo: { cx: 0.66, cy: 0.19, w: 0.2 },
   casquette: { cx: 0.5, cy: 0.33, w: 0.5 },
-  bob: { cx: 0.53, cy: 0.47, w: 0.34 },
-  short: { cx: 0.5, cy: 0.35, w: 0.45 },
+  bob: { cx: 0.5, cy: 0.31, w: 0.38 },
+  short: { cx: 0.8, cy: 0.74, w: 0.33 },
   body: { cx: 0.5, cy: 0.3, w: 0.5 },
   sac: { cx: 0.5, cy: 0.5, w: 0.55 },
 };
