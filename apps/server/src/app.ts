@@ -14,6 +14,7 @@ import {
 import { getCustomer, listCustomerOrders, loginCustomer, registerCustomer } from './customers';
 import { registerVendza } from './vendza';
 import { registerVendorListings } from './vendorListings';
+import { registerPartnerOrders } from './partnerOrders';
 import { assetUrl, createAsset, sourceUrls } from './assets';
 import { newId, type Sql } from './db';
 import { badRequest, errorHandler, HttpError, notFound } from './errors';
@@ -305,6 +306,7 @@ export function buildApp({ config, sql, storage }: Deps): Express {
 
   registerVendza(app, config);
   registerVendorListings(app, config, sql, storage, csrf);
+  registerPartnerOrders(app, config, sql);
 
   // ---------- interface web ----------
   if (fs.existsSync(config.webDist)) {

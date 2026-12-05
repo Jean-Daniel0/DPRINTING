@@ -1,5 +1,6 @@
 // Tests d'intégration de l'API : vraie base PostgreSQL (PGlite), vrai stockage disque, vraies requêtes HTTP.
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,6 +16,7 @@ const DTF = TSHIRT.pricing.methods.dtf!;
 const UNIT = TSHIRT.pricing.basePriceCents + DTF.baseCents + DTF.perDm2Cents;
 import { migrate, openDatabase, seedProducts } from '../src/db';
 import { packSigned } from '../src/vendza';
+import { signMessage } from '../src/vendzaPublish';
 import { priceFloor } from '../src/vendorListings';
 import { crc32, inspectImage, withPngDpi } from '../src/png';
 import { createStorage } from '../src/storage';
@@ -59,6 +61,7 @@ const config = loadConfig({
   ADMIN_EMAIL: 'admin@test.local',
   ADMIN_PASSWORD_HASH: hashPassword(adminPassword),
   PUBLIC_URL: 'http://127.0.0.1:3999',
+  VENDZA_SELLEREX_URL: 'https://sellerex.test', VENDZA_API_URL: 'http://127.0.0.1:1', VENDZA_OAUTH_CLIENT_SECRET: 'p'.repeat(40),
 });
 const sql = await openDatabase(config);
 await migrate(sql);
@@ -468,17 +471,37 @@ try {
     const prev = await upload({ kind: 'preview', view: 'face', designId: gid }, png(1200, 1500, { dpi: 300 }));
     const px = productionPixels(100, 100, 150);
     const prod = await upload({ kind: 'production', designId: gid, zoneId: 'front', widthMm: '100', heightMm: '100', dpi: '150' }, png(px.width, px.height, { dpi: 150 }));
-    const base = { designId: gid, title: 'Ma gourde', printMethod: 'sublimation', material: 'aluminium', previewColorId: 'white', sizeIds: [],
+    const lbase = { designId: gid, title: 'Ma gourde', printMethod: 'sublimation', material: 'aluminium', previewColorId: 'white', sizeIds: [],
       previews: { face: prev.json.id }, production: [{ zoneId: 'front', assetId: prod.json.id }] };
-    assert.equal((await call('/api/vendor/listings', { method: 'POST', body: { ...base, priceCents: 5000 }, csrf: true })).status, 401);
+    assert.equal((await call('/api/vendor/listings', { method: 'POST', body: { ...lbase, priceCents: 5000 }, csrf: true })).status, 401);
     const est = await call('/api/vendor/listings/estimate', { method: 'POST', body: { designId: gid, printMethod: 'sublimation', material: 'aluminium', previewColorId: 'white', sizeIds: [] }, cookie: vendorCookie, csrf: true });
     assert.equal(est.status, 200, JSON.stringify(est.json));
     assert.equal(est.json.minPriceCents, priceFloor(est.json.costCents, 'pro_local'));
-    const low = await call('/api/vendor/listings', { method: 'POST', body: { ...base, priceCents: est.json.minPriceCents - 1 }, cookie: vendorCookie, csrf: true });
+    const low = await call('/api/vendor/listings', { method: 'POST', body: { ...lbase, priceCents: est.json.minPriceCents - 1 }, cookie: vendorCookie, csrf: true });
     assert.equal(low.status, 400); assert.equal(low.json.error.code, 'PRICE_TOO_LOW');
-    const ok = await call('/api/vendor/listings', { method: 'POST', body: { ...base, priceCents: est.json.minPriceCents }, cookie: vendorCookie, csrf: true });
+    const ok = await call('/api/vendor/listings', { method: 'POST', body: { ...lbase, priceCents: est.json.minPriceCents }, cookie: vendorCookie, csrf: true });
     assert.equal(ok.status, 201, JSON.stringify(ok.json));
-    const noFile = await call('/api/vendor/listings', { method: 'POST', body: { ...base, production: [{ zoneId: 'front', assetId: prev.json.id }], priceCents: 99999 }, cookie: vendorCookie, csrf: true });
+    // Commande envoyée par Vendza : signature obligatoire, idempotente, fichiers pris sur le produit publié.
+    const lid = ok.json.listing.id;
+    const msg = { eventId: crypto.randomUUID(), orderId: crypto.randomUUID(), listingId: lid, quantity: 2, sizeId: null,
+      customer: { name: 'Client Test', phone: '+50937000000', commune: 'Pétion-Ville', department: 'Ouest', address: 'Rue 1' }, deliveryCode: 'ABCD2345' };
+    const send = async (m: Json, secret = 'p'.repeat(40), ts = String(Date.now())) => {
+      const raw = JSON.stringify(m);
+      const r = await fetch(`${base}/api/partner/orders`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-vendza-timestamp': ts, 'x-vendza-signature': signMessage(secret, ts, raw) }, body: raw });
+      return { status: r.status, json: await r.json() as Json };
+    };
+    assert.equal((await send(msg, 'x'.repeat(40))).status, 401);
+    assert.equal((await send(msg, 'p'.repeat(40), String(Date.now() - 3_600_000))).status, 401);
+    const po = await send(msg);
+    assert.equal(po.status, 201, JSON.stringify(po.json));
+    const po2 = await send(msg);
+    assert.equal(po2.status, 200); assert.equal(po2.json.duplicate, true); assert.equal(po2.json.orderId, po.json.orderId);
+    assert.equal((await send({ ...msg, orderId: crypto.randomUUID(), listingId: crypto.randomUUID() })).status, 404);
+    const row = await sql.query<{ status: string; items: { quantity: number }[]; customer: { notes: string } }>('select status, items, customer from orders where id = $1', [po.json.orderId]);
+    assert.equal(row.rows[0].status, 'confirmed');
+    assert.equal(row.rows[0].items[0].quantity, 2);
+    assert.match(row.rows[0].customer.notes, /ABCD2345/);
+    const noFile = await call('/api/vendor/listings', { method: 'POST', body: { ...lbase, production: [{ zoneId: 'front', assetId: prev.json.id }], priceCents: 99999 }, cookie: vendorCookie, csrf: true });
     assert.equal(noFile.status, 400);
     const list = await call('/api/vendor/listings', { cookie: vendorCookie });
     assert.equal(list.json.listings.length, 1);
