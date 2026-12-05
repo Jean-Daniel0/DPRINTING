@@ -94,7 +94,7 @@ export function Checkout() {
       <Container className="py-16 sm:py-24">
         <EmptyState
           title="Aucune commande en préparation"
-          action={<Link to="/studio/tshirt"><Button>Ouvrir le studio <ArrowRight size={16} /></Button></Link>}
+          action={<Link to="/studio"><Button>Ouvrir le studio <ArrowRight size={16} /></Button></Link>}
         >
           Composez un design, vérifiez l’aperçu sur le produit et le serveur calculera le prix avant de passer commande.
         </EmptyState>

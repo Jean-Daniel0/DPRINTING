@@ -12,7 +12,7 @@ export function NotFound() {
       <p className="max-w-md text-sm text-ink-500">Le lien est peut-être obsolète, ou le produit a été retiré du catalogue.</p>
       <div className="flex flex-wrap justify-center gap-3">
         <Link to="/"><Button>Retour à l’accueil</Button></Link>
-        <Link to="/studio/tshirt"><Button variant="secondary">Ouvrir le studio</Button></Link>
+        <Link to="/studio"><Button variant="secondary">Ouvrir le studio</Button></Link>
       </div>
     </Container>
   );

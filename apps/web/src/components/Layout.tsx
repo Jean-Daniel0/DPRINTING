@@ -7,7 +7,7 @@ import { cn } from './ui';
 
 const NAV = [
   { to: '/', label: 'Produits', icon: Shirt },
-  { to: '/studio/tshirt', label: 'Studio', icon: Palette },
+  { to: '/studio', label: 'Studio', icon: Palette },
   { to: '/suivi', label: 'Suivi de commande', icon: PackageSearch },
 ];
 
@@ -61,7 +61,7 @@ export function Header() {
               <ArrowUpRight size={13} />
             </Link>
           ) : (
-            <Link to="/studio/tshirt" className="hidden rounded-full bg-ink-950 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-paper transition hover:bg-cobalt sm:inline-flex">
+            <Link to="/studio" className="hidden rounded-full bg-ink-950 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-paper transition hover:bg-cobalt sm:inline-flex">
               Créer mon design
             </Link>
           )}
@@ -104,7 +104,7 @@ export function Header() {
           <Link to={auth.customer ? '/compte' : '/connexion'} className={cn('flex items-center gap-3 rounded-xl px-3 py-3 text-base font-semibold', location.path.startsWith('/compte') ? 'bg-ink-950 text-paper' : 'text-ink-800 hover:bg-ink-100')}>
             {auth.customer ? <><LayoutDashboard size={18} /> Tableau de bord{firstName ? ` (${firstName})` : ''}</> : <><LogIn size={18} /> Connexion / Inscription</>}
           </Link>
-          <Link to="/studio/tshirt" className="mt-3 flex min-h-12 items-center justify-center rounded-full bg-ink-950 px-4 text-sm font-bold uppercase tracking-wider text-paper">
+          <Link to="/studio" className="mt-3 flex min-h-12 items-center justify-center rounded-full bg-ink-950 px-4 text-sm font-bold uppercase tracking-wider text-paper">
             Créer mon design
           </Link>
         </nav>
@@ -126,8 +126,8 @@ export function Footer() {
         <div>
           <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.18em] text-ink-500">Le produit</p>
           <ul className="space-y-2 text-sm">
-            <li><Link to="/produit/tshirt" className="hover:text-white">T-shirt unisexe</Link></li>
-            <li><Link to="/studio/tshirt" className="hover:text-white">Studio de design</Link></li>
+            <li><Link to="/" className="hover:text-white">Tous les produits</Link></li>
+            <li><Link to="/studio" className="hover:text-white">Studio de design</Link></li>
             <li><Link to="/suivi" className="hover:text-white">Suivre une commande</Link></li>
           </ul>
         </div>

@@ -9,6 +9,7 @@ import { Track } from './pages/Track';
 import { Admin } from './pages/Admin';
 import { Account, Login } from './pages/Account';
 import { loadAuth } from './lib/auth';
+import { StudioPicker } from './pages/StudioPicker';
 import { Vendor } from './pages/Vendor';
 import { NotFound } from './pages/NotFound';
 
@@ -35,7 +36,7 @@ function Router() {
   if (path === '/compte') return <Account />;
   if (path === '/admin') return <Admin />;
   if (path === '/vendeur') return <Vendor />;
-  if (path === '/studio') return <Redirect to="/studio/tshirt" />;
+  if (path === '/studio') return <StudioPicker />;
   if (path === '/produit') return <Redirect to="/produit/tshirt" />;
   if (path === '/boutique') return <Redirect to="/produit/tshirt" />;
   return <NotFound />;

@@ -12,7 +12,7 @@ import { Badge, Button, Notice, SectionTitle, Spinner } from '../components/ui';
 import { MockupViewer } from '../components/MockupViewer';
 import { demoDesigns, useDemoLogo } from '../lib/demo';
 
-const ORDER = ['hoodie', 'sweat', 'tshirt', 'polo', 'polo-femme', 'chemise', 'short', 'body', 'mug', 'gourde', 'casquette', 'bob', 'sac', 'rollup'];
+export const ORDER = ['hoodie', 'sweat', 'tshirt', 'polo', 'polo-femme', 'chemise', 'short', 'body', 'mug', 'gourde', 'casquette', 'bob', 'sac', 'rollup'];
 
 const STEPS = [
   { n: '01', title: 'Composez votre design', text: 'Texte, formes et images sont placés sur toute la surface du produit. Les dimensions sont réelles, en millimètres, avec guides et aimantation.', icon: Ruler },
@@ -20,15 +20,15 @@ const STEPS = [
   { n: '03', title: 'Nous imprimons et livrons', text: 'Chaque zone devient un fichier d’impression aux dimensions exactes, contrôlé par le serveur avant fabrication par sublimation.', icon: FileImage },
 ];
 
-function ProductCard({ product, logo }: { product: ProductDef; logo: HTMLImageElement | null }) {
+export function ProductCard({ product, logo, to, label }: { product: ProductDef; logo: HTMLImageElement | null; to?: string; label?: string }) {
   const price = fromPriceCents(product);
   const designs = useMemo(() => (logo ? demoDesigns(product, logo) : undefined), [product, logo]);
   const [view, setView] = useState<PreviewView>('face');
   const hasBack = product.views.includes('back');
   return (
     <Link
-      to={`/produit/${product.id}`}
-      aria-label={`${product.name} — voir le produit`}
+      to={to ?? `/produit/${product.id}`}
+      aria-label={`${product.name} — ${label ?? 'voir le produit'}`}
       className="group flex flex-col overflow-hidden rounded-xl border border-ink-200 bg-white transition hover:border-cobalt hover:shadow-soft"
       onMouseEnter={() => hasBack && setView('back')}
       onMouseLeave={() => setView('face')}
@@ -66,31 +66,31 @@ export function Home() {
     <>
       <section className="relative overflow-hidden border-b border-ink-200">
         <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-gold/20 blur-3xl" />
-        <Container className="grid items-center gap-10 py-10 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:py-16">
+        <Container className="grid items-center gap-10 py-6 sm:py-10 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:py-16">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="hidden flex-wrap items-center gap-2 sm:flex">
               <Badge tone="gold"><Sparkles size={12} /> Sublimation grand format</Badge>
               <Badge tone="cobalt">Impression sur toute la surface</Badge>
             </div>
-            <h1 className="mt-5 font-display text-[clamp(2.6rem,7vw,5.4rem)] uppercase leading-[0.92] tracking-[-0.03em]">
+            <h1 className="sm:mt-5 font-display text-[clamp(2rem,7vw,5.4rem)] uppercase leading-[0.92] tracking-[-0.03em]">
               Votre design.<br />
               <span className="text-cobalt">Partout.</span><br />
               Sur vos objets.
             </h1>
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-ink-500 sm:text-lg">
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink-500 sm:mt-6 sm:text-lg">
               Sweats, polos, mugs, gourdes, casquettes et bien plus : composez votre motif, voyez-le sur le produit et recevez-le imprimé par sublimation, couleurs vives et durables.
             </p>
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <Link to="/studio/hoodie"><Button size="lg">Ouvrir le studio <ArrowRight size={18} /></Button></Link>
+            <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
+              <Link to="/studio"><Button size="lg">Ouvrir le studio <ArrowRight size={18} /></Button></Link>
               <a href="#produits"><Button size="lg" variant="secondary">Voir les produits</Button></a>
             </div>
-            <dl className="mt-9 grid max-w-lg grid-cols-3 gap-4 border-t border-ink-200 pt-5">
+            <dl className="mt-9 hidden sm:grid max-w-lg grid-cols-3 gap-4 border-t border-ink-200 pt-5">
               <div><dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Produits</dt><dd className="mt-1 font-condensed text-3xl leading-none">{products ? products.length : '—'}</dd></div>
               <div><dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Impression</dt><dd className="mt-1 font-condensed text-3xl leading-none">Intégrale</dd></div>
               <div><dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Précision</dt><dd className="mt-1 font-condensed text-3xl leading-none">1 mm</dd></div>
             </dl>
           </div>
-          <div className="relative">
+          <div className="relative hidden sm:block">
             <img src="/hero.webp" alt="Sweat à capuche blanc imprimé du logo DPRINTING" width={900} height={1600} className="aspect-[4/5] w-full rounded-3xl bg-black object-cover object-[50%_30%] shadow-lift" />
             <div className="absolute left-3 top-3 rounded-full border border-white/70 bg-white/85 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-700 shadow-soft backdrop-blur">
               Exemple de rendu
@@ -99,7 +99,7 @@ export function Home() {
         </Container>
       </section>
 
-      <Container className="py-12 sm:py-16">
+      <Container className="hidden py-12 sm:block sm:py-16">
         <div className="grid gap-px overflow-hidden rounded-3xl border border-ink-200 bg-ink-200 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { icon: Ruler, title: 'Dimensions physiques', text: 'Chaque calque est mesuré en millimètres sur le vêtement, pas en pixels.' },
@@ -209,7 +209,7 @@ export function Home() {
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <Link to="/studio/hoodie"><Button size="lg" variant="gold">Créer mon design <ArrowRight size={18} /></Button></Link>
+              <Link to="/studio"><Button size="lg" variant="gold">Créer mon design <ArrowRight size={18} /></Button></Link>
               <Link to="/suivi"><Button size="lg" variant="ghost" className="border-white/20 text-paper hover:bg-white/10">Suivre une commande</Button></Link>
             </div>
           </div>

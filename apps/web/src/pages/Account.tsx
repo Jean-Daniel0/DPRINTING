@@ -82,7 +82,7 @@ export function Account() {
       </div>
 
       <div className="mt-8 grid gap-3 sm:grid-cols-3">
-        <Link to="/studio/tshirt" className="group rounded-3xl border border-ink-200 bg-white p-5 transition hover:border-ink-400">
+        <Link to="/studio" className="group rounded-3xl border border-ink-200 bg-white p-5 transition hover:border-ink-400">
           <Palette size={20} className="text-cobalt" />
           <p className="mt-3 text-sm font-bold">Créer un design</p>
           <p className="mt-1 text-xs text-ink-500">Ouvrir le studio et personnaliser un produit.</p>
@@ -102,13 +102,13 @@ export function Account() {
       <section className="mt-6 rounded-3xl border border-ink-200 bg-white p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-lg uppercase tracking-tight">Mes commandes</h2>
-          <Link to="/studio/tshirt"><Button size="sm">Nouveau design <ArrowRight size={15} /></Button></Link>
+          <Link to="/studio"><Button size="sm">Nouveau design <ArrowRight size={15} /></Button></Link>
         </div>
         <div className="mt-4">
           {error ? <Notice tone="danger">{error}</Notice> : null}
           {!error && orders === null ? <Spinner label="Chargement des commandes…" /> : null}
           {orders && orders.length === 0 ? (
-            <EmptyState title="Aucune commande pour le moment" action={<Link to="/studio/tshirt"><Button>Ouvrir le studio <ArrowRight size={16} /></Button></Link>}>
+            <EmptyState title="Aucune commande pour le moment" action={<Link to="/studio"><Button>Ouvrir le studio <ArrowRight size={16} /></Button></Link>}>
               Composez un design : votre commande apparaîtra ici avec son suivi.
             </EmptyState>
           ) : null}
