@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, LogOut, PackageSearch, ShieldCheck } from 'lucide-react';
+import { ArrowRight, LogOut, PackageSearch, Palette, ShieldCheck, Store } from 'lucide-react';
 import { ORDER_STATUS_LABELS, formatMoney, type OrderStatus } from '@dprinting/core';
 import { api, type CustomerOrderSummary } from '../lib/api';
 import { logoutCustomer, safeNext, useAuth } from '../lib/auth';
@@ -48,7 +48,7 @@ export function Login({ next, mode }: { next: string | null; mode: string | null
 
 /** Page /compte : informations du client et liste de ses commandes. */
 export function Account() {
-  useTitle('Mon compte');
+  useTitle('Tableau de bord');
   const auth = useAuth();
   const [orders, setOrders] = useState<CustomerOrderSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,12 +66,13 @@ export function Account() {
 
   if (!auth.ready || !auth.customer) return <Container className="py-24"><Spinner label="Chargement…" /></Container>;
   const customer = auth.customer;
+  const inProgress = orders ? orders.filter(o => o.status !== 'shipped' && o.status !== 'cancelled').length : null;
 
   return (
     <Container className="py-8 sm:py-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-cobalt">Mon compte</p>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-cobalt">Tableau de bord</p>
           <h1 className="mt-2 font-display text-3xl uppercase leading-none tracking-tight sm:text-4xl">Bonjour {customer.name.split(' ')[0]}</h1>
           <p className="mt-2 text-sm text-ink-500">{customer.email}</p>
         </div>
@@ -80,7 +81,25 @@ export function Account() {
         </Button>
       </div>
 
-      <section className="mt-8 rounded-3xl border border-ink-200 bg-white p-4 sm:p-6">
+      <div className="mt-8 grid gap-3 sm:grid-cols-3">
+        <Link to="/studio/tshirt" className="group rounded-3xl border border-ink-200 bg-white p-5 transition hover:border-ink-400">
+          <Palette size={20} className="text-cobalt" />
+          <p className="mt-3 text-sm font-bold">Créer un design</p>
+          <p className="mt-1 text-xs text-ink-500">Ouvrir le studio et personnaliser un produit.</p>
+        </Link>
+        <Link to="/suivi" className="group rounded-3xl border border-ink-200 bg-white p-5 transition hover:border-ink-400">
+          <PackageSearch size={20} className="text-cobalt" />
+          <p className="mt-3 text-sm font-bold">Suivre une commande</p>
+          <p className="mt-1 text-xs text-ink-500">{inProgress === null ? 'Chargement…' : inProgress ? `${inProgress} commande${inProgress > 1 ? 's' : ''} en cours` : 'Aucune commande en cours'}</p>
+        </Link>
+        <a href="/vendeur" className="group rounded-3xl border border-gold/60 bg-gold/10 p-5 transition hover:border-gold">
+          <Store size={20} className="text-ink-900" />
+          <p className="mt-3 text-sm font-bold">Vendre sur Vendza</p>
+          <p className="mt-1 text-xs text-ink-600">Publiez vos designs sur votre boutique Vendza : nous imprimons et livrons.</p>
+        </a>
+      </div>
+
+      <section className="mt-6 rounded-3xl border border-ink-200 bg-white p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-lg uppercase tracking-tight">Mes commandes</h2>
           <Link to="/studio/tshirt"><Button size="sm">Nouveau design <ArrowRight size={15} /></Button></Link>

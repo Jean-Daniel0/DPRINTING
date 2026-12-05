@@ -1,14 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Menu, X, ArrowUpRight, PackageCheck, User } from 'lucide-react';
+import { Menu, X, ArrowUpRight, PackageCheck, LayoutDashboard, Palette, PackageSearch, Shirt, LogIn } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { Link, useLocation } from '../lib/router';
 import { readDraft } from '../lib/draft';
 import { cn } from './ui';
 
 const NAV = [
-  { to: '/', label: 'Produits' },
-  { to: '/studio/tshirt', label: 'Studio' },
-  { to: '/suivi', label: 'Suivi de commande' },
+  { to: '/', label: 'Produits', icon: Shirt },
+  { to: '/studio/tshirt', label: 'Studio', icon: Palette },
+  { to: '/suivi', label: 'Suivi de commande', icon: PackageSearch },
 ];
 
 function Brand() {
@@ -35,7 +35,7 @@ export function Header() {
       <div className="hidden border-b border-ink-200/70 bg-ink-950 text-paper sm:block">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-1.5 text-[10px] font-medium uppercase tracking-[0.18em]">
           <span>Sublimation sur toute la surface · fichier d’impression prêt</span>
-          <span className="text-ink-300">Fabrication à la demande · expédition depuis la France</span>
+          <span className="text-ink-300">Fabrication à la demande · fabriqué en Haïti · livraison locale</span>
         </div>
       </div>
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
@@ -53,8 +53,6 @@ export function Header() {
               {item.label}
             </Link>
           ))}
-          <a href="/vendeur" className="ml-1 rounded-full px-3 py-2 text-xs font-semibold text-ink-600 hover:text-ink-950">Vendre sur Vendza</a>
-          <Link to="/admin" className="ml-1 rounded-full px-3 py-2 text-xs font-semibold text-ink-400 hover:text-ink-950">Admin</Link>
         </nav>
         <div className="flex items-center gap-2">
           {draft ? (
@@ -68,13 +66,22 @@ export function Header() {
             </Link>
           )}
           {auth.ready ? (
-            <Link
-              to={auth.customer ? '/compte' : '/connexion'}
-              className="hidden items-center gap-1.5 rounded-full border border-ink-200 bg-white px-3.5 py-2 text-xs font-bold text-ink-800 transition hover:border-ink-400 sm:inline-flex"
-              aria-label={auth.customer ? 'Mon compte' : 'Connexion ou inscription'}
-            >
-              <User size={15} /> <span className="max-w-24 truncate">{firstName ?? 'Connexion'}</span>
-            </Link>
+            auth.customer ? (
+              <Link
+                to="/compte"
+                className={cn(
+                  'hidden items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition sm:inline-flex',
+                  location.path.startsWith('/compte') ? 'border-ink-950 bg-ink-950 text-paper' : 'border-ink-200 bg-white text-ink-800 hover:border-ink-400',
+                )}
+                aria-label="Tableau de bord"
+              >
+                <LayoutDashboard size={15} /> <span>Tableau de bord</span>
+              </Link>
+            ) : (
+              <Link to="/connexion" className="hidden items-center gap-1.5 rounded-full border border-ink-200 bg-white px-3.5 py-2 text-xs font-bold text-ink-800 transition hover:border-ink-400 sm:inline-flex" aria-label="Connexion ou inscription">
+                <LogIn size={15} /> <span>Connexion</span>
+              </Link>
+            )
           ) : null}
           <button
             type="button"
@@ -88,17 +95,16 @@ export function Header() {
         </div>
       </div>
       {open ? (
-        <nav className="border-t border-ink-200 bg-paper px-4 pb-5 pt-2 md:hidden" aria-label="Navigation mobile">
+        <nav className="border-t border-ink-200 bg-paper px-4 pb-5 pt-3 md:hidden" aria-label="Navigation mobile">
           {NAV.map(item => (
-            <Link key={item.to} to={item.to} className="block rounded-xl px-3 py-3 text-base font-semibold text-ink-800 hover:bg-ink-100">
-              {item.label}
+            <Link key={item.to} to={item.to} className={cn('flex items-center gap-3 rounded-xl px-3 py-3 text-base font-semibold', active(item.to) ? 'bg-ink-950 text-paper' : 'text-ink-800 hover:bg-ink-100')}>
+              <item.icon size={18} /> {item.label}
             </Link>
           ))}
-          <Link to={auth.customer ? '/compte' : '/connexion'} className="block rounded-xl px-3 py-3 text-base font-semibold text-ink-800 hover:bg-ink-100">
-            {auth.customer ? `Mon compte (${firstName})` : 'Connexion / Inscription'}
+          <Link to={auth.customer ? '/compte' : '/connexion'} className={cn('flex items-center gap-3 rounded-xl px-3 py-3 text-base font-semibold', location.path.startsWith('/compte') ? 'bg-ink-950 text-paper' : 'text-ink-800 hover:bg-ink-100')}>
+            {auth.customer ? <><LayoutDashboard size={18} /> Tableau de bord{firstName ? ` (${firstName})` : ''}</> : <><LogIn size={18} /> Connexion / Inscription</>}
           </Link>
-          <Link to="/admin" className="block rounded-xl px-3 py-3 text-sm text-ink-500 hover:bg-ink-100">Administration</Link>
-          <Link to="/studio/tshirt" className="mt-2 flex min-h-12 items-center justify-center rounded-full bg-ink-950 px-4 text-sm font-bold uppercase tracking-wider text-paper">
+          <Link to="/studio/tshirt" className="mt-3 flex min-h-12 items-center justify-center rounded-full bg-ink-950 px-4 text-sm font-bold uppercase tracking-wider text-paper">
             Créer mon design
           </Link>
         </nav>
@@ -138,7 +144,6 @@ export function Footer() {
           <p className="text-sm leading-relaxed text-ink-400">
             Chaque commande est enregistrée avec ses quatre aperçus et ses PNG transparents aux dimensions réelles, contrôlés côté serveur avant fabrication.
           </p>
-          <Link to="/admin" className="mt-4 inline-block text-xs font-semibold text-ink-500 hover:text-gold">Espace administration →</Link>
         </div>
       </div>
       <div className="border-t border-ink-800/80">

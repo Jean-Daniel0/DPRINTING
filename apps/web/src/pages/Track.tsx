@@ -128,7 +128,7 @@ export function Track({ id, access }: { id?: string; access?: string }) {
         <TrackingForm />
         <div className="mx-auto mt-8 max-w-xl">
           <Notice tone="info" title="Toutes vos commandes dans votre compte">
-            Connecté, vous retrouvez chaque commande sans lien ni jeton dans <Link to="/compte" className="font-semibold underline">Mon compte</Link>. Les commandes passées sans compte restent accessibles avec leur lien de suivi privé.
+            Connecté, vous retrouvez chaque commande sans lien ni jeton dans <Link to="/compte" className="font-semibold underline">Tableau de bord</Link>. Les commandes passées sans compte restent accessibles avec leur lien de suivi privé.
           </Notice>
         </div>
       </Container>
