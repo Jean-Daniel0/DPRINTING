@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
+import { formatMoney } from '@dprinting/core';
 import { Container } from '../components/Layout';
 import { Button } from '../components/ui';
-import { useLocation } from '../lib/router';
+import { Link, useLocation } from '../lib/router';
 import { useTitle } from '../lib/useTitle';
 
 type Vendor = { id: string; shop: string | null; plan: string };
+type Listing = { id: string; title: string; priceCents: number; status: string };
+const STATUS: Record<string, string> = { draft: 'Enregistré', published: 'En vente', failed: 'Échec de publication' };
 
 const ERRORS: Record<string, string> = {
   non_eligible: 'Votre compte Vendza n’est pas éligible : il faut une identité vérifiée et un forfait Pro local ou Pro national actif.',
@@ -22,11 +25,17 @@ export function Vendor() {
   const error = location.search.get('erreur');
   const [vendor, setVendor] = useState<Vendor | null | undefined>(undefined);
   const [enabled, setEnabled] = useState(true);
+  const [listings, setListings] = useState<Listing[] | null>(null);
 
   useEffect(() => {
     fetch('/api/vendor/me').then(r => (r.ok ? r.json() : null)).then(d => setVendor(d?.vendor ?? null)).catch(() => setVendor(null));
     fetch('/api/vendor/status').then(r => r.json()).then(d => setEnabled(!!d.enabled)).catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (!vendor) return;
+    fetch('/api/vendor/listings').then(r => r.json()).then(d => setListings(d.listings ?? [])).catch(() => setListings([]));
+  }, [vendor]);
 
   const logout = async () => {
     await fetch('/api/vendor/logout', { method: 'POST', headers: { 'x-dprinting-csrf': '1' } });
@@ -44,7 +53,22 @@ export function Vendor() {
           <p className="text-sm text-ink-600">
             Connecté en tant que <strong>{vendor.shop || 'votre boutique'}</strong> · forfait {PLANS[vendor.plan] ?? vendor.plan}.
           </p>
-          <p className="rounded-xl bg-ink-50 p-4 text-sm text-ink-600">Bientôt : créez vos produits personnalisés ici, ils seront publiés automatiquement sur votre boutique Vendza. Nous imprimons et livrons à votre place.</p>
+          <div><Link to="/studio"><Button>Créer un produit</Button></Link></div>
+          <section>
+            <h2 className="font-display text-lg uppercase tracking-tight">Mes produits</h2>
+            {listings === null ? <p className="mt-2 text-sm text-ink-500">Chargement…</p> : listings.length === 0 ? (
+              <p className="mt-2 text-sm text-ink-500">Aucun produit pour le moment. Créez un design dans le studio, puis choisissez « Publier sur Vendza ».</p>
+            ) : (
+              <ul className="mt-2 divide-y divide-ink-200 rounded-2xl border border-ink-200 bg-white">
+                {listings.map(l => (
+                  <li key={l.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                    <span className="min-w-0 truncate font-semibold">{l.title}</span>
+                    <span className="shrink-0 text-xs text-ink-500">{formatMoney(l.priceCents)} · {STATUS[l.status] ?? l.status}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
           <div><Button variant="secondary" onClick={logout}>Se déconnecter</Button></div>
         </>
       ) : (

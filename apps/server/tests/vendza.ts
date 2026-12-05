@@ -6,7 +6,9 @@ import { buildApp } from '../src/app';
 import { loadConfig } from '../src/config';
 import { openDatabase, migrate } from '../src/db';
 import { createStorage } from '../src/storage';
+import crypto from 'node:crypto';
 import { pkceChallenge } from '../src/vendza';
+import { signMessage } from '../src/vendzaPublish';
 
 const env = { PGLITE_DIR: ':memory:', STORAGE_DRIVER: 'local', DATA_DIR: '/tmp/dp-vz-test', PUBLIC_URL: 'http://localhost', SESSION_SECRET: 'test-secret-test-secret-test-secret',
   VENDZA_SELLEREX_URL: 'https://sellerex.example/', VENDZA_API_URL: 'https://vendza.example', VENDZA_OAUTH_CLIENT_SECRET: 'x'.repeat(40) } as NodeJS.ProcessEnv;
@@ -60,5 +62,6 @@ try {
   assert.deepEqual((await me.json()).vendor, { id: 'u-1', shop: 'Ma Boutique', plan: 'pro_local' });
   assert.equal((await get('/api/vendor/me')).status, 401);
   assert.equal((await get('/api/vendor/me', 'dp_vendor=truque.faux')).status, 401);
+  assert.equal(signMessage('k', '123', '{"a":1}'), crypto.createHmac('sha256', 'k').update('123.{"a":1}').digest('hex'));
   console.log('Dprinting ↔ Vendza (connexion) : OK');
 } finally { server.close(); await sql.close(); }

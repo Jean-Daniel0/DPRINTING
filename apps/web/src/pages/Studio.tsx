@@ -102,6 +102,8 @@ export function Studio({ id }: { id: string }) {
   const [quoting, setQuoting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [isVendor, setIsVendor] = useState(false);
+  useEffect(() => { fetch('/api/vendor/me').then(r => setIsVendor(r.ok)).catch(() => undefined); }, []);
   const [preparing, setPreparing] = useState<{ step: string; progress: number } | null>(null);
   const [layersOpen, setLayersOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
@@ -345,10 +347,12 @@ export function Studio({ id }: { id: string }) {
   const startOrder = async () => {
     await loadAuth();
     if (!getAuth().customer) { setAuthOpen(true); return; }
-    void prepareOrder();
+    void prepareOrder('/commande');
   };
 
-  const prepareOrder = async () => {
+  const startPublish = () => { void prepareOrder('/vendeur/publier'); };
+
+  const prepareOrder = async (after: string = '/commande') => {
     if (!product || !doc || !zone || !color) return;
     setActionError(null);
     if (!variants.length) { setActionError('Sélectionnez au moins une taille avec une quantité supérieure à zéro.'); return; }
@@ -461,7 +465,7 @@ export function Studio({ id }: { id: string }) {
         createdAt: new Date().toISOString(),
       });
       setPreparing({ step: 'Commande prête', progress: 1 });
-      navigate('/commande');
+      navigate(after);
     } catch (err) {
       setPreparing(null);
       setActionError(err instanceof Error ? err.message : 'La préparation de la commande a échoué.');
@@ -647,6 +651,11 @@ export function Studio({ id }: { id: string }) {
       <Button className="mt-4" block size="lg" disabled={busy || !quote || Boolean(quoteError)} onClick={() => void startOrder()}>
         {preparing ? <><Loader2 size={18} className="animate-spin" /> Préparation…</> : <>Passer la commande <ShoppingBag size={18} /></>}
       </Button>
+      {isVendor ? (
+        <Button className="mt-2" block size="lg" variant="gold" disabled={busy || !quote || Boolean(quoteError)} onClick={startPublish}>
+          Publier sur Vendza
+        </Button>
+      ) : null}
       <p className="mt-2 text-center text-[10px] leading-relaxed text-ink-400">
         Quatre aperçus et un PNG de production par zone sont générés avant la commande. Paiement en ligne non activé.
       </p>

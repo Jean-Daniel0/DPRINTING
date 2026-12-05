@@ -65,6 +65,23 @@ create table if not exists orders (
 
 create index if not exists orders_created_idx on orders(created_at desc);
 
+create table if not exists vendor_listings (
+  id uuid primary key,
+  vendor_id text not null,
+  product_id text not null references products(id),
+  design_id uuid not null references designs(id),
+  title text not null,
+  price_cents integer not null,
+  cost_cents integer not null,
+  plan text not null,
+  item jsonb not null,
+  status text not null default 'draft',
+  vendza_product_id text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists vendor_listings_vendor_idx on vendor_listings(vendor_id, created_at desc);
+
 create table if not exists customers (
   id uuid primary key,
   email text not null unique,

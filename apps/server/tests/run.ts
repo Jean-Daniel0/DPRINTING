@@ -14,6 +14,8 @@ import { loadConfig } from '../src/config';
 const DTF = TSHIRT.pricing.methods.dtf!;
 const UNIT = TSHIRT.pricing.basePriceCents + DTF.baseCents + DTF.perDm2Cents;
 import { migrate, openDatabase, seedProducts } from '../src/db';
+import { packSigned } from '../src/vendza';
+import { priceFloor } from '../src/vendorListings';
 import { crc32, inspectImage, withPngDpi } from '../src/png';
 import { createStorage } from '../src/storage';
 
@@ -454,6 +456,34 @@ try {
     assert.equal(ok.status, 201, JSON.stringify(ok.json));
     const noPreview = structuredClone(body); delete (noPreview.items[0] as Json).previews.face;
     assert.equal((await call('/api/orders', { method: 'POST', body: noPreview, cookie: customerCookie, csrf: true })).status, 400);
+  });
+
+  await t('espace vendeur : prix plancher, aperçus et fichiers obligatoires', async () => {
+    assert.equal(priceFloor(1000, 'pro_local'), Math.ceil(1000 / 0.85));
+    assert.equal(priceFloor(1000, 'pro_national'), Math.ceil(1000 / 0.9));
+    const vendorCookie = 'dp_vendor=' + encodeURIComponent(packSigned(config.sessionSecret, { sub: 'vendor', exp: Date.now() + 60_000, id: 'vendor-1', shop: 'Ma Boutique', plan: 'pro_local' }));
+    const doc: Json = addLayer(emptyDocument('gourde', ['front']), 'front', makeShape('rect', 115, 95, 100));
+    doc.printMethod = 'sublimation';
+    const gid = (await call('/api/designs', { method: 'POST', body: { productId: 'gourde', document: doc } })).json.id;
+    const prev = await upload({ kind: 'preview', view: 'face', designId: gid }, png(1200, 1500, { dpi: 300 }));
+    const px = productionPixels(100, 100, 150);
+    const prod = await upload({ kind: 'production', designId: gid, zoneId: 'front', widthMm: '100', heightMm: '100', dpi: '150' }, png(px.width, px.height, { dpi: 150 }));
+    const base = { designId: gid, title: 'Ma gourde', printMethod: 'sublimation', material: 'aluminium', previewColorId: 'white', sizeIds: [],
+      previews: { face: prev.json.id }, production: [{ zoneId: 'front', assetId: prod.json.id }] };
+    assert.equal((await call('/api/vendor/listings', { method: 'POST', body: { ...base, priceCents: 5000 }, csrf: true })).status, 401);
+    const est = await call('/api/vendor/listings/estimate', { method: 'POST', body: { designId: gid, printMethod: 'sublimation', material: 'aluminium', previewColorId: 'white', sizeIds: [] }, cookie: vendorCookie, csrf: true });
+    assert.equal(est.status, 200, JSON.stringify(est.json));
+    assert.equal(est.json.minPriceCents, priceFloor(est.json.costCents, 'pro_local'));
+    const low = await call('/api/vendor/listings', { method: 'POST', body: { ...base, priceCents: est.json.minPriceCents - 1 }, cookie: vendorCookie, csrf: true });
+    assert.equal(low.status, 400); assert.equal(low.json.error.code, 'PRICE_TOO_LOW');
+    const ok = await call('/api/vendor/listings', { method: 'POST', body: { ...base, priceCents: est.json.minPriceCents }, cookie: vendorCookie, csrf: true });
+    assert.equal(ok.status, 201, JSON.stringify(ok.json));
+    const noFile = await call('/api/vendor/listings', { method: 'POST', body: { ...base, production: [{ zoneId: 'front', assetId: prev.json.id }], priceCents: 99999 }, cookie: vendorCookie, csrf: true });
+    assert.equal(noFile.status, 400);
+    const list = await call('/api/vendor/listings', { cookie: vendorCookie });
+    assert.equal(list.json.listings.length, 1);
+    const other = 'dp_vendor=' + encodeURIComponent(packSigned(config.sessionSecret, { sub: 'vendor', exp: Date.now() + 60_000, id: 'vendor-2', shop: null, plan: 'pro_local' }));
+    assert.equal((await call('/api/vendor/listings', { cookie: other })).json.listings.length, 0);
   });
 
   await t('routes inconnues et corps invalides', async () => {
