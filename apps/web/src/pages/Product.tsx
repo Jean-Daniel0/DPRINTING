@@ -62,7 +62,7 @@ export function Product({ id }: { id: string }) {
 
       <div className="grid gap-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
         <div className="lg:sticky lg:top-24 lg:self-start">
-          <MockupViewer product={product} view={view} onViewChange={setView} className="aspect-[4/5] w-full shadow-lift" />
+          <MockupViewer product={product} view={view} onViewChange={setView} action={{ to: `/studio/${product.id}`, label: `Personnaliser : ${product.name}` }} className="aspect-[4/5] w-full shadow-lift" />
           <div className="mt-4 rounded-2xl border border-ink-200 bg-white p-4">
             <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Coloris · {color.name}</p>
             <div className="mt-3 flex flex-wrap gap-2.5">

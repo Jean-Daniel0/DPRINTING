@@ -15,7 +15,7 @@ export function useDemoLogo(): HTMLImageElement | null {
   return img;
 }
 
-type Placement = { cx: number; cy: number; w: number };
+export type Placement = { cx: number; cy: number; w: number };
 // Placement du logo (fractions de la zone), d'après les exemples fournis : grand logo au centre de la poitrine sous le col,
 // petit logo sur la poitrine du polo, logo sur la face avant de la casquette et du bob.
 const PLACEMENT: Record<string, Placement> = {
@@ -33,8 +33,16 @@ const PLACEMENT: Record<string, Placement> = {
   bob: { cx: 0.5, cy: 0.31, w: 0.38 },
   short: { cx: 0.8, cy: 0.74, w: 0.33 },
   body: { cx: 0.5, cy: 0.3, w: 0.5 },
+  'body:back': { cx: 0.46, cy: 0.62, w: 0.5 },
+  'short:back': { cx: 0.42, cy: 0.5, w: 0.33 },
   sac: { cx: 0.5, cy: 0.5, w: 0.55 },
 };
+
+/** Placement (fractions de la zone) du logo d'exemple d'un produit, pour poser d'autres éléments au même endroit. */
+export function placementFor(productId: string, zoneId: string, wrap = false): Placement {
+  if (wrap) return { cx: 0.5, cy: 0.5, w: 0.3 };
+  return PLACEMENT[`${productId}:${zoneId}`] ?? PLACEMENT[productId] ?? { cx: 0.5, cy: 0.5, w: 0.5 };
+}
 
 /** Un canevas par zone, à la proportion réelle de la zone ; sur un objet qui fait le tour, le logo reste dans la moitié visible. */
 export function demoDesigns(product: Pick<ProductDef, 'id' | 'zones'>, logo: HTMLImageElement): Record<string, HTMLCanvasElement> {
