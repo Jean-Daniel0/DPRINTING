@@ -19,13 +19,15 @@ type Props = {
   /** Change à chaque modification du design pour redessiner l'aperçu. */
   version?: number;
   showControls?: boolean;
+  /** Couleur du vêtement (le produit est teint dans cette couleur). */
+  colorHex?: string;
   /** Image « Ton logo ici » posée sur le produit, qui sert de bouton vers cette page. */
   action?: { to: string; label: string };
   className?: string;
 };
 
 /** Aperçu 2D du produit blanc avec le design de l'utilisateur dessus. */
-export function MockupViewer({ product, view, onViewChange, designs, version = 0, showControls = true, action, className }: Props) {
+export function MockupViewer({ product, view, onViewChange, designs, version = 0, showControls = true, colorHex, action, className }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
@@ -51,11 +53,11 @@ export function MockupViewer({ product, view, onViewChange, designs, version = 0
     canvas.width = Math.round(box.w * dpr);
     canvas.height = Math.round(box.h * dpr);
     let alive = true;
-    drawMockup(canvas, product, current, designs?.[zoneIdForView(current)] ?? null)
+    drawMockup(canvas, product, current, designs?.[zoneIdForView(current)] ?? null, { colorHex })
       .then(ok => { if (alive) setFailed(!ok && !mockupFor(product, current)); })
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
-  }, [product, current, designs, version, box.w, box.h]);
+  }, [product, current, designs, version, box.w, box.h, colorHex]);
 
   // Position du bouton : l'endroit prévu pour le design, ajusté à la vraie zone imprimable du produit (cf. mockup/fit.ts).
   const mock = mockupFor(product, current);

@@ -62,7 +62,7 @@ export function Product({ id }: { id: string }) {
 
       <div className="grid gap-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
         <div className="lg:sticky lg:top-24 lg:self-start">
-          <MockupViewer product={product} view={view} onViewChange={setView} action={{ to: `/studio/${product.id}`, label: `Personnaliser : ${product.name}` }} className="aspect-[4/5] w-full shadow-lift" />
+          <MockupViewer product={product} view={view} onViewChange={setView} colorHex={color.hex} action={{ to: `/studio/${product.id}?couleur=${color.id}`, label: `Personnaliser : ${product.name}` }} className="aspect-[4/5] w-full shadow-lift" />
           <div className="mt-4 rounded-2xl border border-ink-200 bg-white p-4">
             <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Coloris · {color.name}</p>
             <div className="mt-3 flex flex-wrap gap-2.5">
@@ -156,13 +156,13 @@ export function Product({ id }: { id: string }) {
               <p className="text-xs font-bold uppercase tracking-wider text-ink-500">Tailles</p>
               <p className="mt-2 text-sm text-ink-700">{product.sizes.length ? product.sizes.join(' · ') : 'Taille unique'}</p>
               <p className="mt-3 text-xs font-bold uppercase tracking-wider text-ink-500">Coloris</p>
-              <p className="mt-1 text-sm text-ink-700">Blanc (sublimation)</p>
+              <p className="mt-1 text-sm text-ink-700">{product.colors.length > 1 ? `${product.colors.length} coloris clairs (blanc et teintes pastel), compatibles sublimation` : `${product.colors[0]?.name ?? 'Blanc'} (sublimation)`}</p>
             </div>
           </div>
 
           {orderable.length ? (
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Link to={`/studio/${product.id}`}><Button size="lg">Personnaliser ce produit <ArrowRight size={18} /></Button></Link>
+              <Link to={`/studio/${product.id}?couleur=${color.id}`}><Button size="lg">Personnaliser ce produit <ArrowRight size={18} /></Button></Link>
               <span className="text-xs text-ink-400">Aperçu sur le produit et prix calculés en direct dans le studio.</span>
             </div>
           ) : (

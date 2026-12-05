@@ -122,7 +122,8 @@ export function Studio({ id }: { id: string }) {
         setProduct(p);
         setDoc(initial);
         setZoneId(p.zones[0]?.id ?? 'front');
-        setColorId(p.colors[0]?.id ?? '');
+        const wanted = new URLSearchParams(window.location.search).get('couleur'); // coloris choisi sur la page produit
+        setColorId(p.colors.find(c => c.id === wanted)?.id ?? p.colors[0]?.id ?? '');
         setMaterial(p.defaultMaterial);
         setMethod(firstOrderableMethod(p) ?? p.methods[0] ?? 'dtf');
         setQuantities(defaultSizes(p));
@@ -220,15 +221,16 @@ export function Studio({ id }: { id: string }) {
   }, [product, doc, color, variants, pricedZones, method, material]);
 
   // Les canevas de chaque zone alimentent l'aperçu sur photo (et les aperçus de commande).
-  const paintPanels = useCallback((): boolean => {
+  const paintPanels = useCallback((freshUrls?: Record<string, string>): boolean => {
     if (!product || !doc) return false;
+    const paintUrls = freshUrls ?? urls;
     for (const printZone of product.zones) {
       let canvas = canvasesRef.current[printZone.id];
       if (!canvas) {
         canvas = document.createElement('canvas');
         canvasesRef.current[printZone.id] = canvas;
       }
-      paintZone(canvas, printZone, doc.zones[printZone.id], PANEL_PPM, urls);
+      paintZone(canvas, printZone, doc.zones[printZone.id], PANEL_PPM, paintUrls);
     }
     setMockupVersion(v => v + 1);
     return true;
@@ -362,7 +364,16 @@ export function Studio({ id }: { id: string }) {
         }
       }
 
-      if (!paintPanels()) throw new Error('Le design n’a pas pu être préparé.');
+      // Adresses à jour renvoyées par l'enregistrement : l'état React n'est pas encore mis à jour à ce stade.
+      const currentUrls = { ...urls, ...saved.assetUrls };
+      if (!paintPanels(currentUrls)) throw new Error('Le design n’a pas pu être préparé.');
+      for (const zoneDoc of Object.values(doc.zones)) {
+        for (const layer of zoneDoc.layers) {
+          if (layer.type === 'image' && !peekImage(layer.assetId)) {
+            throw new Error(`L’aperçu de l’image « ${layer.name} » n’a pas pu être préparé. Réessayez.`);
+          }
+        }
+      }
       const orderViews = PREVIEW_VIEWS.filter(v => product.views.includes(v));
       setPreparing({ step: orderViews.length > 1 ? 'Rendu des aperçus' : 'Rendu de l’aperçu', progress: 0.24 });
       const previews = {} as Record<PreviewView, { assetId: string; url: string }>;
@@ -370,7 +381,7 @@ export function Studio({ id }: { id: string }) {
       for (const previewView of orderViews) {
         if (!mockupFor(product, previewView)) throw new Error(`Aperçu « ${PREVIEW_LABELS[previewView]} » indisponible pour ce produit.`);
         setPreparing({ step: `Envoi de l’aperçu ${PREVIEW_LABELS[previewView]}`, progress: 0.3 + (done / orderViews.length) * 0.32 });
-        const blob = await renderPreviewBlob(product, previewView, canvasesRef.current[zoneIdForView(previewView)] ?? null, 1200, 1500);
+        const blob = await renderPreviewBlob(product, previewView, canvasesRef.current[zoneIdForView(previewView)] ?? null, 1200, 1500, color.hex);
         const asset = await api.uploadAsset({
           kind: 'preview',
           file: blob,
@@ -389,7 +400,7 @@ export function Studio({ id }: { id: string }) {
       let zoneDone = 0;
       for (const printed of zones) {
         setPreparing({ step: `Fichier de production : ${printed.label}`, progress: 0.64 + (zoneDone / zones.length) * 0.3 });
-        const rendered = await renderProductionPng(doc, product, printed, urls, printed.dpi);
+        const rendered = await renderProductionPng(doc, product, printed, currentUrls, printed.dpi);
         const asset = await api.uploadAsset({
           kind: 'production',
           file: rendered.blob,
@@ -505,6 +516,7 @@ export function Studio({ id }: { id: string }) {
       onViewChange={next => { setView(next); setZoneId(zoneIdForView(next)); setSelectedId(null); }}
       designs={canvasesRef.current}
       version={mockupVersion}
+      colorHex={color?.hex}
       className="aspect-[4/5] w-full"
     />
   );
@@ -528,7 +540,7 @@ export function Studio({ id }: { id: string }) {
             </button>
           ))}
         </div>
-        <p className="mt-2 text-[11px] text-ink-400">{color?.name} · l’impression reste identique quelle que soit la couleur.</p>
+        <p className="mt-2 text-[11px] leading-relaxed text-ink-400">{color?.name}{product.colors.length > 1 ? ' · sur un tissu coloré, les couleurs du design se mélangent à celle du tissu et le blanc n’est pas imprimé.' : ' · l’impression reste identique quelle que soit la couleur.'}</p>
       </OptionSection>
 
       <OptionSection title="Matière">
@@ -675,6 +687,7 @@ export function Studio({ id }: { id: string }) {
           <StudioCanvas
             zone={zone}
             productId={product.id}
+            tintHex={color?.hex}
             view={zoneId === 'back' ? 'back' : 'face'}
             layers={doc.zones[zoneId]?.layers ?? []}
             selectedId={selectedId}

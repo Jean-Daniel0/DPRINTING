@@ -10,6 +10,8 @@ type Props = {
   zone: PrintZone;
   /** Produit et vue affichés : la silhouette du produit est montrée en repère (le gris n'est pas imprimé). */
   productId?: string;
+  /** Couleur du vêtement : il est teint dans cette couleur sous le design. */
+  tintHex?: string;
   view?: PreviewView;
   layers: Layer[];
   selectedId: string | null;
@@ -33,7 +35,7 @@ function dashedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numb
   ctx.restore();
 }
 
-export function StudioCanvas({ zone, productId, view, layers, selectedId, zoom, urls, onSelect, onUpdate }: Props) {
+export function StudioCanvas({ zone, productId, tintHex, view, layers, selectedId, zoom, urls, onSelect, onUpdate }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
@@ -288,6 +290,17 @@ export function StudioCanvas({ zone, productId, view, layers, selectedId, zoom, 
       >
         {photoMode && mock ? (
           <img src={mock.photo} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none" />
+        ) : null}
+        {photoMode && mock?.tint && tintHex ? (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{
+              backgroundColor: tintHex, mixBlendMode: 'multiply', filter: 'brightness(1.04)',
+              WebkitMaskImage: `url(${mock.tint})`, maskImage: `url(${mock.tint})`,
+              WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskSize: '100% 100%', maskSize: '100% 100%',
+            }}
+          />
         ) : null}
         <canvas
           ref={canvasRef}

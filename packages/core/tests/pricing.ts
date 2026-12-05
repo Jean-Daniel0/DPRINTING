@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { TSHIRT } from './fixture';
-import { PricingError, ProductDef, quote, discountPctFor, areaDm2, formatMoney } from '../src/index';
+import { PricingError, ProductDef, quote, discountPctFor, areaDm2, formatMoney, PRODUCTS, SUBLIMATION_COLORS, printMethodAvailability } from '../src/index';
 
 let n = 0;
 const t = (name: string, fn: () => void) => { fn(); n++; console.log(`  ✓ ${name}`); };
@@ -146,6 +146,19 @@ t('détail du prix cohérent avec le total et formatage', () => {
   assert.equal(q.totalCents, Math.round(UNIT_M * 30 * 0.82));
   assert.equal(formatMoney(1634).replace(/\s/g, ' '), '1 634 HTG');
   assert.equal(formatMoney(-250).replace(/\s/g, ' '), '-250 HTG');
+});
+
+t('chaque coloris du catalogue est compatible sublimation, avec un identifiant et une teinte uniques', () => {
+  assert.ok(SUBLIMATION_COLORS.length >= 15);
+  assert.equal(new Set(SUBLIMATION_COLORS.map(c => c.id)).size, SUBLIMATION_COLORS.length);
+  assert.equal(new Set(SUBLIMATION_COLORS.map(c => c.hex.toLowerCase())).size, SUBLIMATION_COLORS.length);
+  for (const product of Object.values(PRODUCTS)) {
+    assert.ok(product.colors.length >= 1 && product.colors[0].id === 'white', `${product.id} : le blanc reste le premier coloris`);
+    for (const color of product.colors) {
+      const sub = printMethodAvailability(product, product.defaultMaterial, color.hex).find(m => m.method === 'sublimation');
+      assert.ok(sub?.ok, `${product.id} / ${color.name} : sublimation refusée (${sub?.reason})`);
+    }
+  }
 });
 
 console.log(`\n${n} tests de tarification OK`);

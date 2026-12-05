@@ -1,7 +1,8 @@
+import { colorLabel } from '../lib/colors';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft, Boxes, Check, ClipboardList, Download, ExternalLink, FileImage, Loader2, LogOut,
-  Package, RefreshCw, Save, ShieldCheck, ShoppingBag, Euro, X,
+  Package, RefreshCw, Save, ShieldCheck, ShoppingBag, Banknote, X,
 } from 'lucide-react';
 import {
   ORDER_STATUS_LABELS, PRINT_METHODS, PREVIEW_LABELS, PREVIEW_VIEWS, formatMoney,
@@ -138,7 +139,7 @@ function OrderDetail({ id, onClose, onStatus }: { id: string; onClose: () => voi
                 <p className="text-xs text-ink-500">{PRINT_METHODS[item.printMethod].name} · {formatMoney(item.totalCents)}</p>
               </div>
               <p className="mt-1 text-[11px] text-ink-500">
-                {item.variants.map(v => `${v.sizeId ?? 'unique'} × ${v.quantity}`).join(' · ')} · design <span className="font-mono">{item.designId.slice(0, 8)}…</span>
+                coloris {colorLabel(item.productId, item.previewColorId)} · {item.variants.map(v => `${v.sizeId ?? 'unique'} × ${v.quantity}`).join(' · ')} · design <span className="font-mono">{item.designId.slice(0, 8)}…</span>
               </p>
               <div className="mt-3 grid grid-cols-4 gap-2">
                 {PREVIEW_VIEWS.map(view => {
@@ -324,7 +325,7 @@ export function Admin() {
           <p className="mt-1 font-display text-3xl">{stats?.pending ?? '—'}</p>
         </div>
         <div className="rounded-2xl border border-ink-200 bg-white p-4">
-          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-400"><Euro size={12} /> Volume enregistré</p>
+          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-400"><Banknote size={12} /> Volume enregistré</p>
           <p className="mt-1 font-display text-3xl">{stats ? formatMoney(stats.revenueCents) : '—'}</p>
         </div>
       </div>

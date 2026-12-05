@@ -75,6 +75,35 @@ export const MATERIAL_LABELS: Record<MaterialId, string> = {
 export const WHITE_ONLY: ColorOption[] = [{ id: 'white', name: 'Blanc', hex: '#f5f5f2' }];
 export const TSHIRT_COLORS = WHITE_ONLY;
 
+/**
+ * Coloris compatibles sublimation : tissu 100 % polyester BLANC ou TRÈS CLAIR uniquement (luminosité ≥ 0,8, voir printMethodAvailability).
+ * L'encre de sublimation est transparente : elle se mélange à la couleur du tissu (un motif bleu sur du jaune pâle donne du vert),
+ * et le blanc d'un design n'est jamais imprimé (il laisse voir la couleur du tissu). Les teintes foncées et vives sont exclues :
+ * le motif n'y serait pas visible.
+ */
+export const SUBLIMATION_COLORS: ColorOption[] = [
+  { id: 'white', name: 'Blanc', hex: '#f5f5f2' },
+  { id: 'ivory', name: 'Blanc cassé', hex: '#f3efe2' },
+  { id: 'cream', name: 'Crème', hex: '#f6ecd2' },
+  { id: 'sand', name: 'Sable', hex: '#eadfc8' },
+  { id: 'light-grey', name: 'Gris clair', hex: '#e3e3e1' },
+  { id: 'pearl-grey', name: 'Gris perle', hex: '#d9dbdd' },
+  { id: 'light-pink', name: 'Rose pâle', hex: '#f8dce4' },
+  { id: 'candy-pink', name: 'Rose bonbon', hex: '#f4c6d7' },
+  { id: 'powder-pink', name: 'Rose poudré', hex: '#f0d5cc' },
+  { id: 'peach', name: 'Pêche', hex: '#fbd9c4' },
+  { id: 'apricot', name: 'Abricot', hex: '#fbe1b5' },
+  { id: 'pale-yellow', name: 'Jaune pâle', hex: '#fbf3b8' },
+  { id: 'lemon', name: 'Citron', hex: '#f6f0a4' },
+  { id: 'pale-green', name: 'Vert tendre', hex: '#dff0b8' },
+  { id: 'mint', name: 'Vert menthe', hex: '#cdeedc' },
+  { id: 'aqua', name: 'Aqua pâle', hex: '#c9f0ee' },
+  { id: 'sky-blue', name: 'Bleu ciel', hex: '#cfe6f7' },
+  { id: 'baby-blue', name: 'Bleu layette', hex: '#bfdcf5' },
+  { id: 'lavender', name: 'Lavande', hex: '#e3d9f5' },
+  { id: 'lilac', name: 'Lilas', hex: '#dccdf0' },
+];
+
 const SUBLIMATION_ONLY = ['sublimation'] as PrintMethodId[];
 const GARMENT_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
 // Devise : la gourde haïtienne (HTG), en unités entières (1 unité = 1 gourde, pas de centimes).
@@ -127,7 +156,7 @@ export const TSHIRT: ProductDef = {
   defaultMaterial: 'polyester',
   methods: SUBLIMATION_ONLY,
   zones: sides(600, 700),
-  colors: WHITE_ONLY,
+  colors: SUBLIMATION_COLORS,
   sizes: GARMENT_SIZES,
   pricing: pricingOf(1190, true),
 };
@@ -144,7 +173,7 @@ export const SWEATSHIRT: ProductDef = {
   defaultMaterial: 'polyester',
   methods: SUBLIMATION_ONLY,
   zones: sides(520, 570, [500, 610]),
-  colors: WHITE_ONLY,
+  colors: SUBLIMATION_COLORS,
   sizes: GARMENT_SIZES,
   pricing: pricingOf(2290, true),
 };
@@ -161,7 +190,7 @@ export const HOODIE: ProductDef = {
   defaultMaterial: 'polyester',
   methods: SUBLIMATION_ONLY,
   zones: sides(510, 620, [520, 670]),
-  colors: WHITE_ONLY,
+  colors: SUBLIMATION_COLORS,
   sizes: GARMENT_SIZES,
   pricing: pricingOf(2990, true),
 };
@@ -178,7 +207,7 @@ export const BUCKET_HAT: ProductDef = {
   defaultMaterial: 'polyester',
   methods: SUBLIMATION_ONLY,
   zones: single(360, 255, 'Bob'),
-  colors: WHITE_ONLY,
+  colors: SUBLIMATION_COLORS,
   sizes: [],
   pricing: pricingOf(1190, false),
 };
@@ -219,7 +248,7 @@ export const BOTTLE: ProductDef = {
 
 const garment = (id: string, name: string, description: string, zones: PrintZone[], price: number, views: ('face' | 'back')[], sizes = true): ProductDef => ({
   id, name, description, category: 'Vêtements', model: id, views, active: true,
-  materials: ['polyester'], defaultMaterial: 'polyester', methods: SUBLIMATION_ONLY, zones, colors: WHITE_ONLY,
+  materials: ['polyester'], defaultMaterial: 'polyester', methods: SUBLIMATION_ONLY, zones, colors: SUBLIMATION_COLORS,
   sizes: sizes ? GARMENT_SIZES : [], pricing: pricingOf(price, sizes),
 });
 export const POLO = garment('polo', 'Polo', 'Polo blanc à col, en polyester pour sublimation. Impression devant et dos, col exclu.', sides(518, 634, [525, 680]), 1590, ['face', 'back']);
@@ -247,7 +276,7 @@ export const BAG: ProductDef = {
   zones: single(300, 340, 'Face du sac'), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(990, false),
 };
 
-export const CATALOG_REV = 5;
+export const CATALOG_REV = 6;
 export const PRODUCTS: Record<string, ProductDef> = {
   tshirt: TSHIRT, sweat: SWEATSHIRT, hoodie: HOODIE, polo: POLO, 'polo-femme': POLO_FEMME, chemise: CHEMISE, short: SHORT, body: BODY,
   bob: BUCKET_HAT, casquette: CAP, gourde: BOTTLE, mug: MUG, sac: BAG, rollup: ROLLUP,

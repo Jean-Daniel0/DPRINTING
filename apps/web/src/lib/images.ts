@@ -13,7 +13,10 @@ const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listen
 /** Enregistre une URL (upload local ou URL signée renvoyée par l'API). */
 export function registerAsset(id: string, url: string): void {
   const existing = cache.get(id);
-  if (existing?.url === url && existing.img) return;
+  // Une image déjà chargée pour cet identifiant ne change jamais de contenu : seule son adresse signée peut changer
+  // (le serveur en renvoie une nouvelle à chaque enregistrement). On la garde, sinon l'aperçu se vide.
+  if (existing?.img) { existing.url = url; return; }
+  if (existing?.url === url) return;
   cache.set(id, { url });
 }
 

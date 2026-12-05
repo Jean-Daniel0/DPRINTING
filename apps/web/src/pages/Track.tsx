@@ -8,6 +8,7 @@ import {
   type OrderRecord, type OrderStatus,
 } from '@dprinting/core';
 import { api } from '../lib/api';
+import { colorLabel } from '../lib/colors';
 import { orderToken, rememberOrder, storedOrders, type StoredOrder } from '../lib/draft';
 import { navigate, Link } from '../lib/router';
 import { useTitle } from '../lib/useTitle';
@@ -212,6 +213,7 @@ export function Track({ id, access }: { id?: string; access?: string }) {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="font-display text-lg uppercase tracking-tight">{item.productName}</h2>
+                  <p className="mt-0.5 text-xs text-ink-500">Coloris : {colorLabel(item.productId, item.previewColorId)}</p>
                   <p className="text-xs text-ink-500">{PRINT_METHODS[item.printMethod].name} · {item.quantity} pièce{item.quantity > 1 ? 's' : ''}</p>
                 </div>
                 <p className="font-display text-xl">{formatMoney(item.totalCents)}</p>
