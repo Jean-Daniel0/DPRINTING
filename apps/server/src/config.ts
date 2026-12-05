@@ -10,6 +10,7 @@ export type AppConfig = {
   dataDir: string;
   supabase: { url: string; serviceRoleKey: string; bucket: string } | null;
   sessionSecret: string;
+  vendza: { sellerexUrl: string; apiUrl: string; clientId: string; clientSecret: string } | null;
   adminEmail: string;
   adminPasswordHash: string;
   webDist: string;
@@ -61,6 +62,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     dataDir,
     supabase: storageDriver === 'supabase'
       ? { url: env.SUPABASE_URL!, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY!, bucket: env.SUPABASE_BUCKET || 'dprinting' }
+      : null,
+    vendza: env.VENDZA_SELLEREX_URL && env.VENDZA_API_URL && env.VENDZA_OAUTH_CLIENT_SECRET
+      ? { sellerexUrl: env.VENDZA_SELLEREX_URL, apiUrl: env.VENDZA_API_URL.replace(/\/$/, ''), clientId: 'dprinting', clientSecret: env.VENDZA_OAUTH_CLIENT_SECRET }
       : null,
     sessionSecret: env.SESSION_SECRET || 'dev-only-session-secret-change-me',
     adminEmail: (env.ADMIN_EMAIL || 'admin@dprinting.local').toLowerCase(),

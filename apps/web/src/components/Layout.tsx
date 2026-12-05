@@ -53,6 +53,7 @@ export function Header() {
               {item.label}
             </Link>
           ))}
+          <a href="/vendeur" className="ml-1 rounded-full px-3 py-2 text-xs font-semibold text-ink-600 hover:text-ink-950">Vendre sur Vendza</a>
           <Link to="/admin" className="ml-1 rounded-full px-3 py-2 text-xs font-semibold text-ink-400 hover:text-ink-950">Admin</Link>
         </nav>
         <div className="flex items-center gap-2">
