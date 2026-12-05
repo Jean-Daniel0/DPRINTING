@@ -17,6 +17,8 @@ import {
 import { emptyDocumentFor, firstOrderableMethod, paintZone, renderProductionPng } from '../lib/design';
 import { saveDraft } from '../lib/draft';
 import { navigate, Link } from '../lib/router';
+import { getAuth, loadAuth } from '../lib/auth';
+import { AuthDialog } from '../components/AuthDialog';
 import { useTitle } from '../lib/useTitle';
 import { Container } from '../components/Layout';
 import { MockupViewer } from '../components/MockupViewer';
@@ -104,6 +106,7 @@ export function Studio({ id }: { id: string }) {
   const [layersOpen, setLayersOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [mockupVersion, setMockupVersion] = useState(0);
+  const [authOpen, setAuthOpen] = useState(false);
 
   const historyRef = useRef<History<DesignDocument> | null>(null);
   const canvasesRef = useRef<Record<string, HTMLCanvasElement>>({});
@@ -336,6 +339,13 @@ export function Studio({ id }: { id: string }) {
     if (!ctx) return;
     const fit = fitTextLayer(ctx, selectedLayer, true);
     patchLayer({ width: fit.width, height: fit.height }, 'fit');
+  };
+
+  // Un compte est obligatoire pour commander : on le demande ici, dans une fenêtre, sans quitter le studio (le design est conservé).
+  const startOrder = async () => {
+    await loadAuth();
+    if (!getAuth().customer) { setAuthOpen(true); return; }
+    void prepareOrder();
   };
 
   const prepareOrder = async () => {
@@ -634,7 +644,7 @@ export function Studio({ id }: { id: string }) {
         </div>
       ) : null}
 
-      <Button className="mt-4" block size="lg" disabled={busy || !quote || Boolean(quoteError)} onClick={() => void prepareOrder()}>
+      <Button className="mt-4" block size="lg" disabled={busy || !quote || Boolean(quoteError)} onClick={() => void startOrder()}>
         {preparing ? <><Loader2 size={18} className="animate-spin" /> Préparation…</> : <>Passer la commande <ShoppingBag size={18} /></>}
       </Button>
       <p className="mt-2 text-center text-[10px] leading-relaxed text-ink-400">
@@ -780,7 +790,7 @@ export function Studio({ id }: { id: string }) {
             <p className="text-[9px] font-bold uppercase tracking-wider text-ink-400">Total TTC</p>
             <p className="truncate font-display text-xl leading-none">{totalLabel}</p>
           </div>
-          <Button disabled={busy || !quote || Boolean(quoteError)} onClick={() => void prepareOrder()} className="shrink-0">
+          <Button disabled={busy || !quote || Boolean(quoteError)} onClick={() => void startOrder()} className="shrink-0">
             {preparing ? <Loader2 size={16} className="animate-spin" /> : <ShoppingBag size={16} />} Commander
           </Button>
         </div>
@@ -792,6 +802,13 @@ export function Studio({ id }: { id: string }) {
       <Modal open={inspectorOpen} onClose={() => setInspectorOpen(false)} title="Réglages du calque">
         {inspectorPanel}
       </Modal>
+
+      <AuthDialog
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        onSuccess={() => { setAuthOpen(false); void prepareOrder(); }}
+        reason="Votre design est conservé. Connectez-vous ou créez un compte gratuit : la commande se prépare juste après."
+      />
 
       {preparing ? (
         <div className="fixed inset-0 z-50 grid place-items-center bg-ink-950/70 p-5 backdrop-blur-sm" role="alertdialog" aria-modal="true" aria-label="Préparation de la commande">

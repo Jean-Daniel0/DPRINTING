@@ -102,3 +102,54 @@ export function rateLimit(max: number, windowMs: number) {
     next();
   };
 }
+
+// ---------- sessions des clients (compte client) ----------
+export const CUSTOMER_COOKIE = 'dp_customer';
+const CUSTOMER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+type CustomerSession = { sub: 'customer'; cid: string; exp: number };
+
+export function signCustomerSession(secret: string, customerId: string, now = Date.now()): string {
+  const payload: CustomerSession = { sub: 'customer', cid: customerId, exp: now + CUSTOMER_TTL_MS };
+  const body = b64url(Buffer.from(JSON.stringify(payload)));
+  const sig = crypto.createHmac('sha256', secret).update(`customer.${body}`).digest('base64url'); // préfixe : une session admin ne peut jamais valoir session client
+  return `${body}.${sig}`;
+}
+
+export function readCustomerSession(secret: string, token: string | undefined, now = Date.now()): CustomerSession | null {
+  if (!token) return null;
+  const [body, sig] = token.split('.');
+  if (!body || !sig) return null;
+  const expected = crypto.createHmac('sha256', secret).update(`customer.${body}`).digest('base64url');
+  const a = Buffer.from(sig), b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as CustomerSession;
+    if (payload.sub !== 'customer' || typeof payload.cid !== 'string' || !Number.isFinite(payload.exp) || payload.exp < now) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+export function setCustomerCookie(res: Response, token: string, secure: boolean): void {
+  res.setHeader('Set-Cookie', `${CUSTOMER_COOKIE}=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${CUSTOMER_TTL_MS / 1000}${secure ? '; Secure' : ''}`);
+}
+
+export function clearCustomerCookie(res: Response, secure: boolean): void {
+  res.setHeader('Set-Cookie', `${CUSTOMER_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0${secure ? '; Secure' : ''}`);
+}
+
+/** Identifiant du client connecté, ou null. */
+export function customerIdOf(req: Request, secret: string): string | null {
+  return readCustomerSession(secret, parseCookies(req.headers.cookie)[CUSTOMER_COOKIE])?.cid ?? null;
+}
+
+export function customerGuard(secret: string): AdminGuard {
+  return (req, res, next) => {
+    const id = customerIdOf(req, secret);
+    if (!id) { res.status(401).json({ error: { code: 'LOGIN_REQUIRED', message: 'Connectez-vous pour continuer.' } }); return; }
+    (req as Request & { customerId?: string }).customerId = id;
+    next();
+  };
+}

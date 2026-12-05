@@ -64,6 +64,17 @@ create table if not exists orders (
 );
 
 create index if not exists orders_created_idx on orders(created_at desc);
+
+create table if not exists customers (
+  id uuid primary key,
+  email text not null unique,
+  name text not null,
+  password_hash text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table orders add column if not exists customer_id uuid references customers(id) on delete set null;
+create index if not exists orders_customer_idx on orders(customer_id, created_at desc);
 `;
 
 export async function openDatabase(config: AppConfig): Promise<Sql> {

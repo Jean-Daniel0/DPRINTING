@@ -13,7 +13,8 @@ export class ApiError extends Error {
 async function request<T>(path: string, init: RequestInit & { admin?: boolean } = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !(init.body instanceof FormData)) headers.set('content-type', 'application/json');
-  if (init.admin) headers.set('x-dprinting-csrf', '1');
+  // En-tête de sécurité sur toute écriture (admin, compte, commande) : impossible à envoyer depuis un simple formulaire externe.
+  if (init.admin || (init.method && init.method.toUpperCase() !== 'GET')) headers.set('x-dprinting-csrf', '1');
   const res = await fetch(path, { ...init, headers, credentials: 'same-origin' });
   const text = await res.text();
   let body: unknown = null;
@@ -25,6 +26,12 @@ async function request<T>(path: string, init: RequestInit & { admin?: boolean } 
   return body as T;
 }
 
+export type Customer = { id: string; email: string; name: string; createdAt: string };
+export type CustomerOrderSummary = {
+  id: string; number: number; status: OrderStatus; createdAt: string;
+  totalCents: number; currency: 'HTG'; quantity: number; products: string;
+};
+
 const json = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
 
 type AdminOrderSummary = {
@@ -35,6 +42,13 @@ type AdminOrderSummary = {
 export type AdminOrderDetail = OrderRecord & { productionUrls: Record<string, string> };
 
 export const api = {
+  account: {
+    me: () => request<{ customer: Customer | null }>('/api/account/me'),
+    register: (input: { name: string; email: string; password: string }) => request<{ customer: Customer }>('/api/account/register', json(input)),
+    login: (input: { email: string; password: string }) => request<{ customer: Customer }>('/api/account/login', json(input)),
+    logout: () => request<{ ok: boolean }>('/api/account/logout', { method: 'POST' }),
+    orders: () => request<{ orders: CustomerOrderSummary[] }>('/api/account/orders'),
+  },
   health: () => request<{ ok: boolean; db: string; storage: string }>('/api/health'),
   catalog: () => request<{ products: ProductDef[] }>('/api/catalog'),
   product: (id: string) => request<{ product: ProductDef }>(`/api/products/${encodeURIComponent(id)}`),

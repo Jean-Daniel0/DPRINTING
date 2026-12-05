@@ -7,13 +7,17 @@ import {
   type CheckoutPayload, type ProductDef, type QuotePayload,
 } from '@dprinting/core';
 import type { AppConfig } from './config';
-import { adminGuard, clearSessionCookie, rateLimit, setSessionCookie, signSession, verifyPassword } from './auth';
+import {
+  adminGuard, clearCustomerCookie, clearSessionCookie, customerGuard, customerIdOf, rateLimit, setCustomerCookie, setSessionCookie,
+  signCustomerSession, signSession, verifyPassword,
+} from './auth';
+import { getCustomer, listCustomerOrders, loginCustomer, registerCustomer } from './customers';
 import { assetUrl, createAsset, sourceUrls } from './assets';
 import { newId, type Sql } from './db';
 import { badRequest, errorHandler, HttpError, notFound } from './errors';
 import { adminGetOrder, adminListOrders, createOrder, getOrderForCustomer, orderStats, updateOrderStatus } from './orders';
 import { getProduct, listProducts, saveProduct, disableProduct } from './products';
-import { adminLoginSchema, assetUploadSchema, checkoutPayloadSchema, designPayloadSchema, orderPatchSchema, quotePayloadSchema } from './schemas';
+import { accountLoginSchema, accountRegisterSchema, adminLoginSchema, assetUploadSchema, checkoutPayloadSchema, designPayloadSchema, orderPatchSchema, quotePayloadSchema } from './schemas';
 import { LocalStorage, type Storage } from './storage';
 
 export type Deps = { config: AppConfig; sql: Sql; storage: Storage };
@@ -168,19 +172,72 @@ export function buildApp({ config, sql, storage }: Deps): Express {
     });
   });
 
+  // Protection CSRF : les mutations (admin, compte client, commande) exigent un en-tête personnalisé, impossible à envoyer depuis un simple formulaire.
+  const csrf = (req: Request, res: Response, next: NextFunction): void => {
+    if (req.method === 'GET' || req.method === 'HEAD') { next(); return; }
+    if (req.headers['x-dprinting-csrf'] !== '1') {
+      res.status(403).json({ error: { code: 'CSRF', message: 'En-tête de sécurité manquant.' } });
+      return;
+    }
+    const origin = req.headers.origin;
+    if (origin && !origin.startsWith(config.publicUrl) && origin !== `${req.protocol}://${req.headers.host}`) {
+      res.status(403).json({ error: { code: 'CSRF', message: 'Origine non autorisée.' } });
+      return;
+    }
+    next();
+  };
+
+  const secureCookie = config.publicUrl.startsWith('https://');
+  const authLimiter = rateLimit(config.nodeEnv === 'test' ? 1000 : 10, 60_000); // 10 essais par minute et par adresse IP (protège contre le piratage de mots de passe)
+  const customerAuth = customerGuard(config.sessionSecret);
+
+  // ---------- comptes clients ----------
+  app.post('/api/account/register', authLimiter, csrf, async (req, res) => {
+    const body = accountRegisterSchema.parse(req.body);
+    const customer = await registerCustomer(sql, body);
+    setCustomerCookie(res, signCustomerSession(config.sessionSecret, customer.id), secureCookie);
+    res.status(201).json({ customer });
+  });
+
+  app.post('/api/account/login', authLimiter, csrf, async (req, res) => {
+    const body = accountLoginSchema.parse(req.body);
+    const customer = await loginCustomer(sql, body.email, body.password);
+    setCustomerCookie(res, signCustomerSession(config.sessionSecret, customer.id), secureCookie);
+    res.json({ customer });
+  });
+
+  app.post('/api/account/logout', csrf, (_req, res) => {
+    clearCustomerCookie(res, secureCookie);
+    res.json({ ok: true });
+  });
+
+  // Toujours 200 : « pas connecté » est un état normal, pas une erreur.
+  app.get('/api/account/me', async (req, res) => {
+    const id = customerIdOf(req, config.sessionSecret);
+    const customer = id ? await getCustomer(sql, id) : null;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ customer });
+  });
+
+  app.get('/api/account/orders', customerAuth, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ orders: await listCustomerOrders(sql, (req as Request & { customerId?: string }).customerId!) });
+  });
+
   // ---------- commandes ----------
-  app.post('/api/orders', rateLimit(20, 60_000), async (req, res) => {
+  // Un compte est obligatoire pour commander : la commande est liée au client connecté.
+  app.post('/api/orders', rateLimit(20, 60_000), csrf, customerAuth, async (req, res) => {
     const body = checkoutPayloadSchema.parse(req.body) as CheckoutPayload;
-    const { order, accessToken } = await createOrder(sql, storage, config, body);
+    const { order, accessToken } = await createOrder(sql, storage, config, body, (req as Request & { customerId?: string }).customerId!);
     res.status(201).json({ order, accessToken });
   });
 
   app.get('/api/orders/:id', async (req, res) => {
     const token = String(req.query.access ?? '');
-    if (token.length < 20) throw notFound('Commande introuvable.');
-    const order = await getOrderForCustomer(sql, storage, req.params.id, token);
+    const order = await getOrderForCustomer(sql, storage, req.params.id, { token, customerId: customerIdOf(req, config.sessionSecret) });
     // Les fichiers de production ne sont jamais exposés au client.
     const clean = { ...order, items: order.items.map(i => ({ ...i, zones: i.zones.map(z => ({ ...z, productionAssetId: undefined })) })) };
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ order: clean });
   });
 
@@ -201,7 +258,6 @@ export function buildApp({ config, sql, storage }: Deps): Express {
 
   // ---------- administration ----------
   const loginLimiter = rateLimit(10, 60_000);
-  const secureCookie = config.publicUrl.startsWith('https://');
 
   app.post('/api/admin/login', loginLimiter, async (req, res) => {
     const body = adminLoginSchema.parse(req.body);
@@ -222,21 +278,6 @@ export function buildApp({ config, sql, storage }: Deps): Express {
     const admin = (req as Request & { admin?: { email: string } }).admin;
     res.json({ email: admin?.email ?? config.adminEmail });
   });
-
-  // Protection CSRF : les mutations admin exigent un en-tête personnalisé, impossible à envoyer depuis un simple formulaire.
-  const csrf = (req: Request, res: Response, next: NextFunction): void => {
-    if (req.method === 'GET' || req.method === 'HEAD') { next(); return; }
-    if (req.headers['x-dprinting-csrf'] !== '1') {
-      res.status(403).json({ error: { code: 'CSRF', message: 'En-tête de sécurité manquant.' } });
-      return;
-    }
-    const origin = req.headers.origin;
-    if (origin && !origin.startsWith(config.publicUrl) && origin !== `${req.protocol}://${req.headers.host}`) {
-      res.status(403).json({ error: { code: 'CSRF', message: 'Origine non autorisée.' } });
-      return;
-    }
-    next();
-  };
 
   const admin = express.Router();
   admin.use(guard, csrf);

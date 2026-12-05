@@ -239,9 +239,70 @@ try {
     }],
   });
 
+  let customerCookie = '';
+  const cookieOf = (r: { headers: Headers }): string => (r.headers.get('set-cookie') ?? '').split(';')[0];
+
+  await t('comptes : inscription, connexion, session et déconnexion', async () => {
+    const body = { name: 'Marie Joseph', email: 'Marie.Joseph@Example.com', password: 'sublimation-2026' };
+    assert.equal((await call('/api/account/register', { method: 'POST', body })).status, 403, 'CSRF exigé');
+    assert.equal((await call('/api/account/register', { method: 'POST', csrf: true, body: { ...body, password: 'court' } })).status, 400);
+    assert.equal((await call('/api/account/register', { method: 'POST', csrf: true, body: { ...body, password: '12345678' } })).json.error.code, 'WEAK_PASSWORD');
+    assert.equal((await call('/api/account/register', { method: 'POST', csrf: true, body: { ...body, email: 'pas-un-email' } })).status, 400);
+
+    const reg = await call('/api/account/register', { method: 'POST', csrf: true, body });
+    assert.equal(reg.status, 201, JSON.stringify(reg.json));
+    assert.equal(reg.json.customer.email, 'marie.joseph@example.com'); // e-mail normalisé
+    assert.ok(!JSON.stringify(reg.json).includes('password'), 'aucun hash dans la réponse');
+    const cookie = cookieOf(reg);
+    assert.ok(cookie.startsWith('dp_customer='));
+    assert.ok((reg.headers.get('set-cookie') ?? '').includes('HttpOnly'));
+
+    const dup = await call('/api/account/register', { method: 'POST', csrf: true, body: { ...body, email: 'MARIE.JOSEPH@example.com' } });
+    assert.equal(dup.status, 409);
+    assert.equal(dup.json.error.code, 'EMAIL_TAKEN');
+
+    assert.equal((await call('/api/account/me', { cookie })).json.customer.name, 'Marie Joseph');
+    assert.equal((await call('/api/account/me')).json.customer, null);
+    assert.equal((await call('/api/account/me', { cookie: 'dp_customer=falsifie.signature' })).json.customer, null);
+
+    const bad = await call('/api/account/login', { method: 'POST', csrf: true, body: { email: body.email, password: 'mauvais-mot-de-passe' } });
+    assert.equal(bad.status, 401);
+    const unknown = await call('/api/account/login', { method: 'POST', csrf: true, body: { email: 'inconnu@example.com', password: 'mauvais-mot-de-passe' } });
+    assert.equal(unknown.status, 401);
+    assert.equal(unknown.json.error.message, bad.json.error.message, 'même message : on ne révèle pas si l’e-mail existe');
+
+    const login = await call('/api/account/login', { method: 'POST', csrf: true, body: { email: ' MARIE.joseph@example.com ', password: body.password } });
+    assert.equal(login.status, 200, JSON.stringify(login.json));
+    customerCookie = cookieOf(login);
+    assert.equal((await call('/api/account/me', { cookie: customerCookie })).json.customer.id, reg.json.customer.id);
+
+    const out = await call('/api/account/logout', { method: 'POST', csrf: true, cookie: customerCookie });
+    assert.equal(out.status, 200);
+    assert.ok((out.headers.get('set-cookie') ?? '').includes('Max-Age=0'));
+  });
+
+  await t('comptes : une session admin ne vaut pas session client, et inversement', async () => {
+    const adminLogin = await call('/api/admin/login', { method: 'POST', body: { email: 'admin@dprinting.local', password: 'dprinting-dev' } });
+    const adminCookie = cookieOf(adminLogin).replace('dp_admin=', 'dp_customer=');
+    assert.equal((await call('/api/account/me', { cookie: adminCookie })).json.customer, null);
+    assert.equal((await call('/api/account/orders', { cookie: adminCookie })).status, 401);
+    const login = await call('/api/account/login', { method: 'POST', csrf: true, body: { email: 'marie.joseph@example.com', password: 'sublimation-2026' } });
+    const asAdmin = cookieOf(login).replace('dp_customer=', 'dp_admin=');
+    assert.equal((await call('/api/admin/orders', { cookie: asAdmin })).status, 401);
+    customerCookie = cookieOf(login);
+  });
+
+  await t('commande : refusée sans compte connecté', async () => {
+    const anon = await call('/api/orders', { method: 'POST', csrf: true, body: orderBody() });
+    assert.equal(anon.status, 401);
+    assert.equal(anon.json.error.code, 'LOGIN_REQUIRED');
+    const noCsrf = await call('/api/orders', { method: 'POST', cookie: customerCookie, body: orderBody() });
+    assert.equal(noCsrf.status, 403);
+  });
+
   let orderId = '', accessToken = '';
   await t('commande : prix recalculés, aperçus liés au design, fichiers complets', async () => {
-    const created = await call('/api/orders', { method: 'POST', body: orderBody() });
+    const created = await call('/api/orders', { method: 'POST', body: orderBody(), cookie: customerCookie, csrf: true });
     assert.equal(created.status, 201, JSON.stringify(created.json));
     const order = created.json.order;
     orderId = order.id; accessToken = created.json.accessToken;
@@ -259,19 +320,19 @@ try {
   await t('commande : fichier de production manquant ou aperçu d’un autre design refusés', async () => {
     const missing = orderBody();
     missing.items[0].productionAssets = [];
-    const a = await call('/api/orders', { method: 'POST', body: missing });
+    const a = await call('/api/orders', { method: 'POST', body: missing, cookie: customerCookie, csrf: true });
     assert.equal(a.status, 400); assert.equal(a.json.error.code, 'PRODUCTION_MISSING');
 
     const second = await call('/api/designs', { method: 'POST', body: { productId: 'tshirt', document } });
     const foreign = await upload({ kind: 'preview', view: 'face', designId: second.json.id }, png(1200, 1500, { dpi: 300 }));
     const bad = orderBody();
     bad.items[0].previews.face = foreign.json.id;
-    const b = await call('/api/orders', { method: 'POST', body: bad });
+    const b = await call('/api/orders', { method: 'POST', body: bad, cookie: customerCookie, csrf: true });
     assert.equal(b.status, 400); assert.equal(b.json.error.code, 'ASSET_DESIGN_MISMATCH');
 
     const priceTamper = orderBody();
     (priceTamper.items[0] as Json).unitPriceCents = 1;
-    const c = await call('/api/orders', { method: 'POST', body: priceTamper });
+    const c = await call('/api/orders', { method: 'POST', body: priceTamper, cookie: customerCookie, csrf: true });
     assert.equal(c.status, 400); assert.equal(c.json.error.code, 'VALIDATION');
   });
 
@@ -288,6 +349,24 @@ try {
   });
 
   let cookie = '';
+  await t('comptes : mes commandes, accès sans jeton pour le propriétaire seulement', async () => {
+    const mine = await call('/api/account/orders', { cookie: customerCookie });
+    assert.equal(mine.status, 200);
+    assert.ok(mine.json.orders.some((o: Json) => o.id === orderId), 'la commande est dans le compte');
+    assert.equal(mine.json.orders[0].currency, 'HTG');
+    assert.equal((await call('/api/account/orders')).status, 401);
+
+    const owner = await call(`/api/orders/${orderId}`, { cookie: customerCookie });
+    assert.equal(owner.status, 200, 'le propriétaire n’a pas besoin du jeton');
+    assert.equal(owner.json.order.id, orderId);
+    assert.ok(owner.json.order.items.every((i: Json) => i.zones.every((z: Json) => z.productionAssetId === undefined)));
+
+    const other = await call('/api/account/register', { method: 'POST', csrf: true, body: { name: 'Autre Client', email: 'autre@example.com', password: 'un-autre-mot-de-passe' } });
+    const otherCookie = cookieOf(other);
+    assert.equal((await call(`/api/orders/${orderId}`, { cookie: otherCookie })).status, 404, 'un autre client ne voit pas la commande');
+    assert.equal((await call('/api/account/orders', { cookie: otherCookie })).json.orders.length, 0);
+  });
+
   await t('admin : authentification, sessions et CSRF', async () => {
     const bad = await call('/api/admin/login', { method: 'POST', body: { email: 'admin@test.local', password: 'faux' } });
     assert.equal(bad.status, 401);
@@ -371,10 +450,10 @@ try {
       customer: { firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com', phone: '+33612345678', addressLine1: '12 rue des Lilas', postalCode: '75011', city: 'Paris', country: 'France' },
       items: [{ productId: 'gourde', printMethod: 'sublimation', material: 'aluminium', designId: gid, variants: [{ colorId: 'white', sizeId: null, quantity: 1 }], previewColorId: 'white', previews: { face: prev.json.id }, productionAssets: [{ zoneId: 'front', assetId: prod.json.id }] }],
     };
-    const ok = await call('/api/orders', { method: 'POST', body });
+    const ok = await call('/api/orders', { method: 'POST', body, cookie: customerCookie, csrf: true });
     assert.equal(ok.status, 201, JSON.stringify(ok.json));
     const noPreview = structuredClone(body); delete (noPreview.items[0] as Json).previews.face;
-    assert.equal((await call('/api/orders', { method: 'POST', body: noPreview })).status, 400);
+    assert.equal((await call('/api/orders', { method: 'POST', body: noPreview, cookie: customerCookie, csrf: true })).status, 400);
   });
 
   await t('routes inconnues et corps invalides', async () => {

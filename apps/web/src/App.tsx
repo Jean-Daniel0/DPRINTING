@@ -7,6 +7,8 @@ import { Studio } from './pages/Studio';
 import { Checkout } from './pages/Checkout';
 import { Track } from './pages/Track';
 import { Admin } from './pages/Admin';
+import { Account, Login } from './pages/Account';
+import { loadAuth } from './lib/auth';
 import { NotFound } from './pages/NotFound';
 
 function Redirect({ to }: { to: string }) {
@@ -27,6 +29,9 @@ function Router() {
   const tracking = matchPath('/suivi/:id', path);
   if (tracking) return <Track id={tracking.id} access={location.search.get('access') ?? ''} />;
   if (path === '/suivi') return <Track />;
+  if (path === '/connexion') return <Login next={location.search.get('retour')} mode={location.search.get('mode')} />;
+  if (path === '/inscription') return <Redirect to="/connexion?mode=register" />;
+  if (path === '/compte') return <Account />;
   if (path === '/admin') return <Admin />;
   if (path === '/studio') return <Redirect to="/studio/tshirt" />;
   if (path === '/produit') return <Redirect to="/produit/tshirt" />;
@@ -35,6 +40,7 @@ function Router() {
 }
 
 export function App() {
+  useEffect(() => { void loadAuth(); }, []);
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#contenu" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-ink-950 focus:px-4 focus:py-2 focus:text-paper">

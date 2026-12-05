@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Menu, X, ArrowUpRight, PackageCheck } from 'lucide-react';
+import { Menu, X, ArrowUpRight, PackageCheck, User } from 'lucide-react';
+import { useAuth } from '../lib/auth';
 import { Link, useLocation } from '../lib/router';
 import { readDraft } from '../lib/draft';
 import { cn } from './ui';
@@ -22,6 +23,8 @@ export function Header() {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const draft = readDraft();
+  const auth = useAuth();
+  const firstName = auth.customer?.name.split(' ')[0];
 
   useEffect(() => { setOpen(false); }, [location.path]);
 
@@ -63,6 +66,15 @@ export function Header() {
               Créer mon design
             </Link>
           )}
+          {auth.ready ? (
+            <Link
+              to={auth.customer ? '/compte' : '/connexion'}
+              className="hidden items-center gap-1.5 rounded-full border border-ink-200 bg-white px-3.5 py-2 text-xs font-bold text-ink-800 transition hover:border-ink-400 sm:inline-flex"
+              aria-label={auth.customer ? 'Mon compte' : 'Connexion ou inscription'}
+            >
+              <User size={15} /> <span className="max-w-24 truncate">{firstName ?? 'Connexion'}</span>
+            </Link>
+          ) : null}
           <button
             type="button"
             onClick={() => setOpen(v => !v)}
@@ -81,6 +93,9 @@ export function Header() {
               {item.label}
             </Link>
           ))}
+          <Link to={auth.customer ? '/compte' : '/connexion'} className="block rounded-xl px-3 py-3 text-base font-semibold text-ink-800 hover:bg-ink-100">
+            {auth.customer ? `Mon compte (${firstName})` : 'Connexion / Inscription'}
+          </Link>
           <Link to="/admin" className="block rounded-xl px-3 py-3 text-sm text-ink-500 hover:bg-ink-100">Administration</Link>
           <Link to="/studio/tshirt" className="mt-2 flex min-h-12 items-center justify-center rounded-full bg-ink-950 px-4 text-sm font-bold uppercase tracking-wider text-paper">
             Créer mon design

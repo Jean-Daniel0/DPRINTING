@@ -7,7 +7,9 @@ import {
   MATERIAL_LABELS, PRINT_METHODS, PREVIEW_LABELS, PREVIEW_VIEWS, formatMoney,
   type CheckoutPayload, type CustomerInfo, type QuoteResponse,
 } from '@dprinting/core';
-import { api } from '../lib/api';
+import { ApiError, api } from '../lib/api';
+import { sessionExpired, useAuth } from '../lib/auth';
+import { AuthForm } from '../components/AuthForm';
 import { clearDraft, readDraft, rememberOrder, type OrderDraft } from '../lib/draft';
 import { navigate, Link } from '../lib/router';
 import { useTitle } from '../lib/useTitle';
@@ -51,6 +53,20 @@ export function Checkout() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
+  const auth = useAuth();
+
+  // Les coordonnées du compte préremplissent le formulaire (sans écraser ce que le client a déjà saisi).
+  useEffect(() => {
+    const account = auth.customer;
+    if (!account) return;
+    const [first, ...rest] = account.name.trim().split(/\s+/);
+    setCustomer(current => ({
+      ...current,
+      email: current.email || account.email,
+      firstName: current.firstName || first || '',
+      lastName: current.lastName || rest.join(' '),
+    }));
+  }, [auth.customer]);
 
   useEffect(() => {
     if (!draft) return;
@@ -82,6 +98,26 @@ export function Checkout() {
         >
           Composez un design, vérifiez l’aperçu sur le produit et le serveur calculera le prix avant de passer commande.
         </EmptyState>
+      </Container>
+    );
+  }
+
+  // Un compte est obligatoire pour commander. Le brouillon (design, aperçus, fichiers) reste en place pendant la connexion.
+  if (!auth.ready) return <Container className="py-24"><Spinner label="Chargement…" /></Container>;
+  if (!auth.customer) {
+    return (
+      <Container className="py-10 sm:py-16">
+        <div className="mx-auto max-w-md">
+          <div className="mb-6 text-center">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-cobalt">Dernière étape</p>
+            <h1 className="mt-2 font-display text-3xl uppercase leading-none tracking-tight sm:text-4xl">Connectez-vous pour commander</h1>
+            <p className="mt-3 text-sm leading-relaxed text-ink-500">Votre design et vos aperçus sont conservés. Connectez-vous ou créez un compte gratuit pour finaliser la commande de <strong>{draft.productName}</strong>.</p>
+          </div>
+          <div className="rounded-3xl border border-ink-200 bg-white p-5 shadow-soft sm:p-7">
+            <AuthForm onSuccess={() => undefined} />
+          </div>
+          <p className="mt-4 text-center"><Link to={`/studio/${draft.productId}`} className="text-xs font-semibold text-ink-400 hover:text-ink-950">Retour au studio</Link></p>
+        </div>
       </Container>
     );
   }
@@ -145,7 +181,12 @@ export function Checkout() {
       clearDraft();
       navigate(`/suivi/${result.order.id}?access=${encodeURIComponent(result.accessToken)}`);
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'La commande n’a pas pu être enregistrée.');
+      if (err instanceof ApiError && err.code === 'LOGIN_REQUIRED') {
+        sessionExpired(); // la session a expiré : on redemande la connexion, le brouillon est conservé
+        setSubmitError(null);
+      } else {
+        setSubmitError(err instanceof Error ? err.message : 'La commande n’a pas pu être enregistrée.');
+      }
     } finally {
       setSubmitting(false);
     }

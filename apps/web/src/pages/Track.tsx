@@ -107,7 +107,7 @@ export function Track({ id, access }: { id?: string; access?: string }) {
     try {
       const res = await api.order(id, token);
       setOrder(res.order);
-      rememberOrder({ id: res.order.id, number: res.order.number, token, createdAt: res.order.createdAt });
+      if (token) rememberOrder({ id: res.order.id, number: res.order.number, token, createdAt: res.order.createdAt });
     } catch (err) {
       setOrder(null);
       setError(err instanceof Error ? err.message : 'Commande introuvable.');
@@ -127,8 +127,8 @@ export function Track({ id, access }: { id?: string; access?: string }) {
         </div>
         <TrackingForm />
         <div className="mx-auto mt-8 max-w-xl">
-          <Notice tone="info" title="Aucun compte requis">
-            Chaque commande invitée possède un jeton d’accès stocké sur l’appareil qui l’a passée. Il n’est jamais réutilisable par un tiers et peut être copié depuis le lien de suivi.
+          <Notice tone="info" title="Toutes vos commandes dans votre compte">
+            Connecté, vous retrouvez chaque commande sans lien ni jeton dans <Link to="/compte" className="font-semibold underline">Mon compte</Link>. Les commandes passées sans compte restent accessibles avec leur lien de suivi privé.
           </Notice>
         </div>
       </Container>

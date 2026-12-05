@@ -152,3 +152,16 @@ export const assetUploadSchema = z.object({
   dpi: z.coerce.number().int().min(72).max(1200).optional(),
   designId: uuid.optional(),
 }).strict();
+
+const accountEmail = z.string().trim().toLowerCase().email('Adresse e-mail invalide.').max(200);
+
+export const accountRegisterSchema = z.object({
+  name: z.string().trim().min(1, 'Indiquez votre nom.').max(80),
+  email: accountEmail,
+  password: z.string().min(8, 'Le mot de passe doit contenir au moins 8 caractères.').max(200),
+}).strict();
+
+export const accountLoginSchema = z.object({
+  email: accountEmail,
+  password: z.string().min(1).max(200),
+}).strict();

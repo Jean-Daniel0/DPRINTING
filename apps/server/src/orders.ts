@@ -14,7 +14,7 @@ import type { Storage } from './storage';
 type OrderRow = {
   id: string; number: string | number; status: OrderStatus; email: string; customer: unknown;
   items: StoredItem[]; totals: StoredTotals; access_token_hash: string;
-  created_at: string | Date; updated_at: string | Date;
+  created_at: string | Date; updated_at: string | Date; customer_id?: string | null;
 };
 
 type StoredTotals = { subtotalCents: number; discountCents: number; shippingCents: number; totalCents: number; currency: 'HTG' };
@@ -25,7 +25,7 @@ type StoredItem = Omit<OrderItemSnapshot, 'previews' | 'zones'> & {
 
 const tokenHash = (token: string): string => crypto.createHash('sha256').update(token).digest('hex');
 
-export async function createOrder(sql: Sql, storage: Storage, config: AppConfig, payload: CheckoutPayload): Promise<{ order: OrderRecord; accessToken: string }> {
+export async function createOrder(sql: Sql, storage: Storage, config: AppConfig, payload: CheckoutPayload, customerId: string): Promise<{ order: OrderRecord; accessToken: string }> {
   const items: OrderItemSnapshot[] = [];
   const usedAssetIds: string[] = [];
 
@@ -136,10 +136,10 @@ export async function createOrder(sql: Sql, storage: Storage, config: AppConfig,
   const storedItems: StoredItem[] = items.map(i => ({ ...i, previews: i.previews.map(p => ({ view: p.view, assetId: p.assetId })) }));
 
   const inserted = await sql.query<{ number: string | number; created_at: string | Date; updated_at: string | Date }>(
-    `insert into orders (id, status, email, customer, items, totals, access_token_hash)
-     values ($1, 'pending', $2, $3::jsonb, $4::jsonb, $5::jsonb, $6)
+    `insert into orders (id, status, email, customer, items, totals, access_token_hash, customer_id)
+     values ($1, 'pending', $2, $3::jsonb, $4::jsonb, $5::jsonb, $6, $7)
      returning number, created_at, updated_at`,
-    [id, payload.customer.email.toLowerCase(), JSON.stringify(payload.customer), JSON.stringify(storedItems), JSON.stringify(totals), tokenHash(accessToken)],
+    [id, payload.customer.email.toLowerCase(), JSON.stringify(payload.customer), JSON.stringify(storedItems), JSON.stringify(totals), tokenHash(accessToken), customerId],
   );
   await sql.query('update assets set order_id = $1 where id = any($2::uuid[])', [id, usedAssetIds]);
 
@@ -176,12 +176,20 @@ function hydrateStoredPreviews(items: StoredItem[]): OrderItemSnapshot[] {
   }));
 }
 
-export async function getOrderForCustomer(sql: Sql, storage: Storage, id: string, token: string): Promise<OrderRecord> {
+/** Une commande se consulte avec son lien privé (jeton) ou depuis le compte du client qui l'a passée. */
+export async function getOrderForCustomer(
+  sql: Sql, storage: Storage, id: string, access: { token?: string; customerId?: string | null },
+): Promise<OrderRecord> {
   const { rows } = await sql.query<OrderRow>('select * from orders where id = $1', [id]);
   const row = rows[0];
   if (!row) throw notFound('Commande introuvable.');
-  const a = Buffer.from(tokenHash(token)), b = Buffer.from(row.access_token_hash);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw notFound('Commande introuvable.');
+  let allowed = false;
+  if (access.token && access.token.length >= 20) {
+    const a = Buffer.from(tokenHash(access.token)), b = Buffer.from(row.access_token_hash);
+    allowed = a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+  if (!allowed && access.customerId && row.customer_id && row.customer_id === access.customerId) allowed = true;
+  if (!allowed) throw notFound('Commande introuvable.');
   return toOrder(row, hydrateStoredPreviews(row.items));
 }
 
