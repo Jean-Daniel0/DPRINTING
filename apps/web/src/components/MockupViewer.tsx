@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { PreviewView, ProductDef } from '@dprinting/core';
 import { PREVIEW_LABELS } from '@dprinting/core';
 import { drawMockup, mockupFor, zoneIdForView } from '../mockup/render';
+import { fitCircle, type Fit } from '../mockup/fit';
 import { placementFor } from '../lib/demo';
 import { Link } from '../lib/router';
 import { cn } from './ui';
@@ -56,21 +57,32 @@ export function MockupViewer({ product, view, onViewChange, designs, version = 0
     return () => { alive = false; };
   }, [product, current, designs, version, box.w, box.h]);
 
-  // Position du bouton : même emplacement que le logo d'exemple, converti des pixels de la photo vers ceux de l'écran.
+  // Position du bouton : l'endroit prévu pour le design, ajusté à la vraie zone imprimable du produit (cf. mockup/fit.ts).
   const mock = mockupFor(product, current);
-  let actionBox: { left: number; top: number; size: number } | null = null;
-  if (action && mock && box.w && box.h) {
-    const pad = 0.06;
-    const scale = Math.min(box.w * (1 - pad * 2) / mock.width, box.h * (1 - pad * 2) / mock.height);
-    const offX = (box.w - mock.width * scale) / 2, offY = (box.h - mock.height * scale) / 2;
+  const [fit, setFit] = useState<Fit | null>(null);
+  const hasAction = Boolean(action);
+  useEffect(() => {
+    setFit(null);
+    if (!hasAction || !mock) return;
+    let alive = true;
     const [x0, y0, x1, y1] = mock.bbox;
     const bw = x1 - x0, bh = y1 - y0;
     const place = placementFor(product.id, zoneIdForView(current), mock.warp === 'cylinder');
-    const natural = Math.min(place.w * bw * (mock.warp === 'cylinder' ? 1.6 : 1), bh * 0.9) * scale;
-    // Assez grand pour être lu et touché du doigt, même quand le logo d'exemple est petit (poitrine d'un polo).
-    const size = Math.min(Math.max(natural, Math.max(96, box.w * 0.22)), box.w * 0.6);
-    const cx = offX + (x0 + place.cx * bw) * scale, cy = offY + (y0 + place.cy * bh) * scale;
-    const half = size / 2, halfH = (size * ACTION_RATIO) / 2;
+    const width = Math.min(place.w * bw * (mock.warp === 'cylinder' ? 1.6 : 1), bh * 0.9);
+    fitCircle(mock, { cx: x0 + place.cx * bw, cy: y0 + place.cy * bh, r: width / 2 })
+      .then(f => { if (alive) setFit(f); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [product.id, current, hasAction, mock]);
+
+  let actionBox: { left: number; top: number; size: number } | null = null;
+  if (action && mock && fit && box.w && box.h) {
+    const pad = 0.06;
+    const scale = Math.min(box.w * (1 - pad * 2) / mock.width, box.h * (1 - pad * 2) / mock.height);
+    const offX = (box.w - mock.width * scale) / 2, offY = (box.h - mock.height * scale) / 2;
+    // L'anneau de l'image remplit ~98 % de sa largeur : le diamètre du cercle ajusté donne la largeur de l'image.
+    const size = Math.max(fit.r * 2 * scale * 1.02, 72); // 72 px minimum pour rester lisible et touchable
+    const cx = offX + fit.cx * scale, cy = offY + fit.cy * scale, half = size / 2, halfH = (size * ACTION_RATIO) / 2;
     actionBox = {
       size,
       left: Math.min(Math.max(cx - half, 4), box.w - size - 4),
