@@ -22,6 +22,7 @@ import { AuthDialog } from '../components/AuthDialog';
 import { useTitle } from '../lib/useTitle';
 import { Container } from '../components/Layout';
 import { MockupViewer } from '../components/MockupViewer';
+import { clearAutosave, hasLayers, loadAutosave, saveAutosave } from '../lib/autosave';
 import { mockupFor, renderPreviewBlob, zoneIdForView } from '../mockup/render';
 import { Badge, Button, EmptyState, Modal, Notice, Segmented, Spinner, cn } from '../components/ui';
 import { StudioCanvas } from '../studio/StudioCanvas';
@@ -102,6 +103,7 @@ export function Studio({ id }: { id: string }) {
   const [quoting, setQuoting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [autoSaved, setAutoSaved] = useState(false);
   const [isVendor, setIsVendor] = useState(false);
   useEffect(() => { fetch('/api/vendor/me').then(r => setIsVendor(r.ok)).catch(() => undefined); }, []);
   const [preparing, setPreparing] = useState<{ step: string; progress: number } | null>(null);
@@ -111,12 +113,15 @@ export function Studio({ id }: { id: string }) {
   const [authOpen, setAuthOpen] = useState(false);
 
   const historyRef = useRef<History<DesignDocument> | null>(null);
+  const touchedRef = useRef(false);
   const canvasesRef = useRef<Record<string, HTMLCanvasElement>>({});
 
   useTitle(product ? `Studio ${product.name}` : 'Studio de design');
 
   useEffect(() => {
     let alive = true;
+    touchedRef.current = false;
+    setAutoSaved(false);
     setLoadError(null);
     api.product(id)
       .then(res => {
@@ -132,10 +137,37 @@ export function Studio({ id }: { id: string }) {
         setMaterial(p.defaultMaterial);
         setMethod(firstOrderableMethod(p) ?? p.methods[0] ?? 'dtf');
         setQuantities(defaultSizes(p));
+        // Reprise du design enregistré automatiquement (images rechargées depuis le serveur).
+        const saved = loadAutosave(p.id);
+        if (saved) {
+          api.saveDesign(p.id, saved.document)
+            .then(async rec => {
+              if (!alive) return;
+              if (Object.keys(rec.assetUrls).length) {
+                setUrls(current => ({ ...current, ...rec.assetUrls }));
+                for (const [assetId, url] of Object.entries(rec.assetUrls)) { registerAsset(assetId, url); await loadImage(assetId, url).catch(() => undefined); }
+              }
+              if (!alive) return;
+              historyRef.current = new History(rec.document);
+              setDoc(rec.document);
+              if (p.colors.some(c => c.id === saved.colorId)) setColorId(saved.colorId);
+              setAutoSaved(true);
+            })
+            .catch(() => clearAutosave(p.id)); // image disparue du serveur : on repart d'un design vide
+        }
       })
       .catch((err: Error) => { if (alive) setLoadError(err.message); });
     return () => { alive = false; };
   }, [id]);
+
+  // Sauvegarde automatique, un instant après la dernière modification.
+  useEffect(() => {
+    if (!product || !doc) return;
+    if (hasLayers(doc)) touchedRef.current = true;
+    else if (!touchedRef.current) return; // design vide à l'ouverture : on ne touche pas à la sauvegarde existante
+    const t = window.setTimeout(() => setAutoSaved(saveAutosave(product.id, doc, colorId)), 700);
+    return () => window.clearTimeout(t);
+  }, [product, doc, colorId]);
 
   const zone = product?.zones.find(z => z.id === zoneId) ?? product?.zones[0] ?? null;
   const color = product?.colors.find(c => c.id === colorId) ?? product?.colors[0] ?? null;
@@ -179,6 +211,7 @@ export function Studio({ id }: { id: string }) {
     historyRef.current?.reset(initial);
     setDoc(initial);
     setSelectedId(null);
+    clearAutosave(product.id);
   }, [product, doc]);
 
   // Une méthode devenue incompatible (matière/couleur) bascule vers la première méthode réellement commandable.
@@ -634,6 +667,7 @@ export function Studio({ id }: { id: string }) {
       <Button className="mt-4" block size="lg" disabled={busy || !quote || Boolean(quoteError)} onClick={() => void startOrder()}>
         {preparing ? <><Loader2 size={18} className="animate-spin" /> Préparation…</> : <>Passer la commande <ShoppingBag size={18} /></>}
       </Button>
+      <p className="mt-2 text-center text-[11px] font-semibold text-emerald-700" aria-live="polite">{autoSaved ? 'Design enregistré automatiquement' : 'Votre design s’enregistre automatiquement'}</p>
       {isVendor ? (
         <Button className="mt-2" block size="lg" variant="gold" disabled={busy || !quote || Boolean(quoteError)} onClick={startPublish}>
           Publier sur Vendza
