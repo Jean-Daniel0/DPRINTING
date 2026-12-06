@@ -15,7 +15,18 @@ async function request<T>(path: string, init: RequestInit & { admin?: boolean } 
   if (init.body && !(init.body instanceof FormData)) headers.set('content-type', 'application/json');
   // En-tête de sécurité sur toute écriture (admin, compte, commande) : impossible à envoyer depuis un simple formulaire externe.
   if (init.admin || (init.method && init.method.toUpperCase() !== 'GET')) headers.set('x-dprinting-csrf', '1');
-  const res = await fetch(path, { ...init, headers, credentials: 'same-origin' });
+  // Réseau mobile instable (ou service qui se réveille) : on réessaie les lectures et les envois sans risque de doublon de commande.
+  const method = (init.method ?? 'GET').toUpperCase();
+  const retriable = method === 'GET' || path.startsWith('/api/assets') || path.startsWith('/api/designs');
+  let res: Response | null = null;
+  for (let attempt = 0; attempt < (retriable ? 4 : 1) && !res; attempt += 1) {
+    try { res = await fetch(path, { ...init, headers, credentials: 'same-origin' }); }
+    catch {
+      if (attempt === (retriable ? 3 : 0)) throw new ApiError(0, 'NETWORK', 'Connexion interrompue. Vérifiez votre réseau puis réessayez.');
+      await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
+    }
+  }
+  if (!res) throw new ApiError(0, 'NETWORK', 'Connexion interrompue. Vérifiez votre réseau puis réessayez.');
   const text = await res.text();
   let body: unknown = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = text; }

@@ -667,7 +667,6 @@ export function Studio({ id }: { id: string }) {
       <Button className="mt-4" block size="lg" disabled={busy || !quote || Boolean(quoteError)} onClick={() => void startOrder()}>
         {preparing ? <><Loader2 size={18} className="animate-spin" /> Préparation…</> : <>Passer la commande <ShoppingBag size={18} /></>}
       </Button>
-      <p className="mt-2 text-center text-[11px] font-semibold text-emerald-700" aria-live="polite">{autoSaved ? 'Design enregistré automatiquement' : 'Votre design s’enregistre automatiquement'}</p>
       {isVendor ? (
         <Button className="mt-2" block size="lg" variant="gold" disabled={busy || !quote || Boolean(quoteError)} onClick={startPublish}>
           Publier sur Vendza
@@ -751,6 +750,7 @@ export function Studio({ id }: { id: string }) {
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Studio · {product.name}</p>
             <h1 className="font-display text-xl uppercase leading-none tracking-tight sm:text-2xl">Composez votre design</h1>
+            <p className="mt-1 text-[11px] font-semibold text-emerald-700" aria-live="polite">{autoSaved ? 'Design enregistré automatiquement' : 'Enregistrement automatique activé'}</p>
           </div>
         </div>
         <div className="hidden items-center gap-2 sm:flex">
