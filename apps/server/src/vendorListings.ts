@@ -120,9 +120,9 @@ export function registerVendorListings(app: Express, config: AppConfig, sql: Sql
 
   app.get('/api/vendor/listings', async (req, res) => {
     const v = needVendor(req, res); if (!v) return;
-    const { rows } = await sql.query<{ id: string; product_id: string; title: string; price_cents: number; cost_cents: number; status: string; created_at: string }>(
-      'select id, product_id, title, price_cents, cost_cents, status, created_at from vendor_listings where vendor_id = $1 order by created_at desc limit 100', [v.id],
+    const { rows } = await sql.query<{ id: string; product_id: string; title: string; price_cents: number; cost_cents: number; status: string; created_at: string; last_error: string | null }>(
+      'select id, product_id, title, price_cents, cost_cents, status, created_at, last_error from vendor_listings where vendor_id = $1 order by created_at desc limit 100', [v.id],
     );
-    res.json({ listings: rows.map(r => ({ id: r.id, productId: r.product_id, title: r.title, priceCents: r.price_cents, costCents: r.cost_cents, status: r.status, createdAt: new Date(r.created_at).toISOString() })) });
+    res.json({ listings: rows.map(r => ({ id: r.id, productId: r.product_id, title: r.title, priceCents: r.price_cents, costCents: r.cost_cents, status: r.status, error: r.last_error, createdAt: new Date(r.created_at).toISOString() })) });
   });
 }

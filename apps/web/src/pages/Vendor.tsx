@@ -6,7 +6,7 @@ import { Link, useLocation } from '../lib/router';
 import { useTitle } from '../lib/useTitle';
 
 type Vendor = { id: string; shop: string | null; plan: string };
-type Listing = { id: string; title: string; priceCents: number; status: string };
+type Listing = { id: string; title: string; priceCents: number; status: string; error?: string | null };
 const STATUS: Record<string, string> = { draft: 'Enregistré', published: 'En vente', failed: 'Échec de publication' };
 
 const ERRORS: Record<string, string> = {
@@ -37,6 +37,16 @@ export function Vendor() {
     fetch('/api/vendor/listings').then(r => r.json()).then(d => setListings(d.listings ?? [])).catch(() => setListings([]));
   }, [vendor]);
 
+  const [retrying, setRetrying] = useState<string | null>(null);
+  const retry = async (id: string) => {
+    setRetrying(id);
+    try {
+      await fetch(`/api/vendor/listings/${id}/retry`, { method: 'POST', credentials: 'same-origin', headers: { 'x-dprinting-csrf': '1' } });
+      const d = await fetch('/api/vendor/listings').then(r => r.json());
+      setListings(d.listings ?? []);
+    } finally { setRetrying(null); }
+  };
+
   const logout = async () => {
     await fetch('/api/vendor/logout', { method: 'POST', headers: { 'x-dprinting-csrf': '1' } });
     setVendor(null);
@@ -61,9 +71,17 @@ export function Vendor() {
             ) : (
               <ul className="mt-2 divide-y divide-ink-200 rounded-2xl border border-ink-200 bg-white">
                 {listings.map(l => (
-                  <li key={l.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                  <li key={l.id} className="flex flex-wrap items-center justify-between gap-x-3 px-4 py-3 text-sm">
                     <span className="min-w-0 truncate font-semibold">{l.title}</span>
                     <span className="shrink-0 text-xs text-ink-500">{formatMoney(l.priceCents)} · {STATUS[l.status] ?? l.status}</span>
+                    {l.status !== 'published' ? (
+                      <div className="w-full">
+                        {l.error ? <p className="mt-1 text-xs text-red-700">{l.error}</p> : null}
+                        <button type="button" disabled={retrying === l.id} onClick={() => void retry(l.id)} className="mt-2 rounded-full border border-ink-300 px-3 py-1.5 text-xs font-bold text-ink-800 hover:border-ink-500 disabled:opacity-50">
+                          {retrying === l.id ? 'Nouvel essai…' : 'Réessayer la publication'}
+                        </button>
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>

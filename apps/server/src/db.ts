@@ -80,6 +80,7 @@ create table if not exists vendor_listings (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table vendor_listings add column if not exists last_error text;
 create index if not exists vendor_listings_vendor_idx on vendor_listings(vendor_id, created_at desc);
 
 create table if not exists customers (

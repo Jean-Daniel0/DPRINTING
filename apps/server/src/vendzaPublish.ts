@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
+import type { Express } from 'express';
 import type { AppConfig } from './config';
+import { notFound } from './errors';
 import type { Sql } from './db';
-import { assetUrl, getAsset } from './assets';
+import { getAsset } from './assets';
 import type { Storage } from './storage';
 
 /** Signature des messages Dprinting → Vendza : HMAC-SHA256 de « horodatage.corps », secret partagé (jamais dans le message). */
@@ -27,8 +29,7 @@ export async function publishToVendza(
     const previews: { view: string; url: string; sha256: string | null }[] = [];
     for (const [view, id] of Object.entries(l.item.previews)) {
       const asset = await getAsset(sql, id as string);
-      let url = await assetUrl(storage, asset, 300);
-      if (url.startsWith('/')) url = config.publicUrl + url;
+      const url = previewLink(config, asset.id);
       previews.push({ view, url, sha256: asset.checksum });
     }
     const body = JSON.stringify({
@@ -39,14 +40,42 @@ export async function publishToVendza(
     const res = await fetchFn(`${cfg.apiUrl}/api/partner/dprinting/products`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-dprinting-timestamp': ts, 'x-dprinting-signature': signMessage(cfg.clientSecret, ts, body) },
-      body, signal: AbortSignal.timeout(20_000),
+      body, redirect: 'manual', signal: AbortSignal.timeout(20_000),
     });
+    if (res.status >= 300 && res.status < 400) throw new Error(`Vendza redirige l’adresse (${res.status}) : corrigez VENDZA_API_URL.`);
     const json = (await res.json().catch(() => ({}))) as { productId?: string; error?: string };
     if (!res.ok || !json.productId) throw new Error(json.error || `Vendza a répondu ${res.status}.`);
-    await sql.query("update vendor_listings set status='published', vendza_product_id=$2, updated_at=now() where id=$1", [l.id, json.productId]);
+    await sql.query("update vendor_listings set status='published', vendza_product_id=$2, last_error=null, updated_at=now() where id=$1", [l.id, json.productId]);
     return { ok: true, status: 'published' };
   } catch (e) {
-    await sql.query("update vendor_listings set status='failed', updated_at=now() where id=$1", [l.id]);
-    return { ok: false, status: 'failed', message: e instanceof Error ? e.message : 'Publication impossible.' };
+    const message = (e instanceof Error ? e.message : 'Publication impossible.').slice(0, 200);
+    console.error('[vendza] publication impossible :', l.id, message);
+    await sql.query("update vendor_listings set status='failed', last_error=$2, updated_at=now() where id=$1", [l.id, message]);
+    return { ok: false, status: 'failed', message };
   }
+}
+
+/** Lien temporaire (5 min) vers un aperçu, servi par Dprinting lui-même : Vendza n'accepte que les images venant du site de Dprinting. */
+const previewSig = (secret: string, id: string, exp: number): string => crypto.createHmac('sha256', secret).update(`preview.${id}.${exp}`).digest('hex');
+export function previewLink(config: AppConfig, assetId: string, now = Date.now()): string {
+  const exp = now + 5 * 60_000;
+  return `${config.publicUrl}/api/partner/preview/${assetId}?exp=${exp}&sig=${previewSig(config.sessionSecret, assetId, exp)}`;
+}
+
+export function registerPartnerPreview(app: Express, config: AppConfig, sql: Sql, storage: Storage): void {
+  app.get('/api/partner/preview/:id', async (req, res, next) => {
+    try {
+      const id = String(req.params.id), exp = Number(req.query.exp), sig = String(req.query.sig ?? '');
+      const good = /^[0-9a-f-]{36}$/i.test(id) && Number.isFinite(exp) && exp >= Date.now() && exp - Date.now() <= 10 * 60_000;
+      const expected = good ? Buffer.from(previewSig(config.sessionSecret, id, exp)) : null;
+      const given = Buffer.from(sig);
+      if (!expected || expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) throw notFound('Fichier introuvable.');
+      const asset = await getAsset(sql, id);
+      if (asset.kind !== 'preview') throw notFound('Fichier introuvable.');
+      const buf = await storage.get(asset.storage_key);
+      res.setHeader('Content-Type', asset.mime);
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.end(buf);
+    } catch (err) { next(err); }
+  });
 }

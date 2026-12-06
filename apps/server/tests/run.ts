@@ -16,7 +16,7 @@ const DTF = TSHIRT.pricing.methods.dtf!;
 const UNIT = TSHIRT.pricing.basePriceCents + DTF.baseCents + DTF.perDm2Cents;
 import { migrate, openDatabase, seedProducts } from '../src/db';
 import { packSigned } from '../src/vendza';
-import { signMessage } from '../src/vendzaPublish';
+import { previewLink, signMessage } from '../src/vendzaPublish';
 import { priceFloor } from '../src/vendorListings';
 import { crc32, inspectImage, withPngDpi } from '../src/png';
 import { createStorage } from '../src/storage';
@@ -481,6 +481,12 @@ try {
     assert.equal(low.status, 400); assert.equal(low.json.error.code, 'PRICE_TOO_LOW');
     const ok = await call('/api/vendor/listings', { method: 'POST', body: { ...lbase, priceCents: est.json.minPriceCents }, cookie: vendorCookie, csrf: true });
     assert.equal(ok.status, 201, JSON.stringify(ok.json));
+    // Aperçu servi par Dprinting avec un lien signé et temporaire (Vendza refuse toute autre origine d'image).
+    const link = previewLink(config, prev.json.id);
+    const pv = await fetch(link.replace(config.publicUrl, base));
+    assert.equal(pv.status, 200); assert.match(pv.headers.get('content-type') ?? '', /^image\//);
+    assert.equal((await fetch(link.replace(config.publicUrl, base).replace(/sig=./, 'sig=0'))).status, 404);
+    assert.equal((await fetch(`${base}/api/partner/preview/${prod.json.id}?exp=${Date.now() + 60_000}&sig=${'a'.repeat(64)}`)).status, 404);
     // Commande envoyée par Vendza : signature obligatoire, idempotente, fichiers pris sur le produit publié.
     const lid = ok.json.listing.id;
     const msg = { eventId: crypto.randomUUID(), orderId: crypto.randomUUID(), listingId: lid, quantity: 2, sizeId: null,
