@@ -11,6 +11,9 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { ErrorBoundary } from './ErrorBoundary';
 import './styles.css';
+import { registerPwa } from './lib/pwa';
+
+registerPwa();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Élément racine absent.');

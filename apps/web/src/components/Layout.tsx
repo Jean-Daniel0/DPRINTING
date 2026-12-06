@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Menu, X, ArrowUpRight, PackageCheck, LayoutDashboard, Palette, PackageSearch, Shirt, LogIn } from 'lucide-react';
+import { Menu, X, ArrowUpRight, PackageCheck, LayoutDashboard, Palette, PackageSearch, Shirt, LogIn, Download } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { Link, useLocation } from '../lib/router';
 import { readDraft } from '../lib/draft';
+import { useInstall } from '../lib/pwa';
 import { cn } from './ui';
 
 const NAV = [
@@ -16,6 +17,20 @@ function Brand() {
     <Link to="/" className="group inline-flex items-center" aria-label="DPRINTING — accueil">
       <img src="/logo.png" alt="DPRINTING — Design, Imprimer, Recevoir" className="h-11 w-auto sm:h-12" width={1059} height={311} />
     </Link>
+  );
+}
+
+function InstallButton({ className }: { className?: string }) {
+  const { available, ios, install } = useInstall();
+  const [help, setHelp] = useState(false);
+  if (!available) return null;
+  return (
+    <div>
+      <button type="button" onClick={() => (ios ? setHelp(h => !h) : void install())} className={className}>
+        <Download size={18} /> Installer l’application
+      </button>
+      {help ? <p className="mt-2 rounded-xl bg-ink-100 px-3 py-2 text-sm text-ink-800">Sur iPhone : touchez le bouton Partager de Safari, puis « Sur l’écran d’accueil ».</p> : null}
+    </div>
   );
 }
 
@@ -104,6 +119,7 @@ export function Header() {
           <Link to={auth.customer ? '/compte' : '/connexion'} className={cn('flex items-center gap-3 rounded-xl px-3 py-3 text-base font-semibold', location.path.startsWith('/compte') ? 'bg-ink-950 text-paper' : 'text-ink-800 hover:bg-ink-100')}>
             {auth.customer ? <><LayoutDashboard size={18} /> Tableau de bord{firstName ? ` (${firstName})` : ''}</> : <><LogIn size={18} /> Connexion / Inscription</>}
           </Link>
+          <InstallButton className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-base font-semibold text-ink-800 hover:bg-ink-100" />
           <Link to="/studio" className="mt-3 flex min-h-12 items-center justify-center rounded-full bg-ink-950 px-4 text-sm font-bold uppercase tracking-wider text-paper">
             Créer mon design
           </Link>

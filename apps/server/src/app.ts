@@ -315,7 +315,7 @@ export function buildApp({ config, sql, storage }: Deps): Express {
     app.use(express.static(config.webDist, {
       index: false,
       maxAge: '1h',
-      setHeaders: (res, file) => { if (file.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache'); },
+      setHeaders: (res, file) => { if (file.endsWith('.html') || file.endsWith('sw.js') || file.endsWith('.webmanifest')) res.setHeader('Cache-Control', 'no-cache'); },
     }));
     app.get(/^(?!\/api\/).*/, (_req, res) => { res.sendFile(path.join(config.webDist, 'index.html')); });
   }

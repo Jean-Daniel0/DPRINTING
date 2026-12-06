@@ -1,0 +1,23 @@
+{
+  "name": "DPRINTING — Studio de personnalisation",
+  "short_name": "DPRINTING",
+  "description": "Créez votre design, voyez-le sur le produit et commandez. Fabriqué en Haïti.",
+  "id": "/",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "lang": "fr",
+  "background_color": "#0b0f19",
+  "theme_color": "#0b0f19",
+  "categories": ["shopping", "design"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Créer un design", "url": "/studio", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Suivre ma commande", "url": "/suivi", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
