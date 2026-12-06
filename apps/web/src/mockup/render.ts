@@ -182,7 +182,17 @@ export async function composeProduct(view: MockupView, design: HTMLCanvasElement
   dctx.globalCompositeOperation = 'destination-in';
   dctx.drawImage(mask, 0, 0, view.width, view.height);
 
-  inkIntoFabric(ctx, d, fabricMaps(view.photo, photo, view.width, view.height));
+  if (view.warp === 'cylinder') {
+    // Mug et gourde (céramique, aluminium) : pas de plis de tissu, le design est simplement multiplié sur la photo.
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    // Le blanc des photos n'est jamais à 100 % : on compense pour garder des couleurs fidèles.
+    if ('filter' in ctx) (ctx as CanvasRenderingContext2D).filter = 'brightness(1.12)';
+    ctx.drawImage(d, 0, 0);
+    ctx.restore();
+  } else {
+    inkIntoFabric(ctx, d, fabricMaps(view.photo, photo, view.width, view.height));
+  }
   return out;
 }
 
