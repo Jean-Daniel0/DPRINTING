@@ -115,11 +115,11 @@ export async function drawMockup(
   return true;
 }
 
-/** Aperçu de commande (PNG) : fond neutre, mêmes dimensions pour toutes les vues. */
+/** Aperçu de commande (JPEG léger, fond opaque, envoi rapide même en 4G) : fond neutre, mêmes dimensions pour toutes les vues. */
 export async function renderPreviewBlob(
   product: Pick<ProductDef, 'id'>, view: PreviewView, design: HTMLCanvasElement | null, width = 1200, height = 1500, colorHex?: string,
 ): Promise<Blob> {
   const [canvas] = layer(width, height);
   await drawMockup(canvas, product, view, design, { background: '#f1eee8', padding: 0.08, colorHex });
-  return new Promise<Blob>((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Impossible de générer l’aperçu.'))), 'image/png'));
+  return new Promise<Blob>((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Impossible de générer l’aperçu.'))), 'image/jpeg', 0.9));
 }

@@ -56,7 +56,7 @@ export async function createAsset(sql: Sql, storage: Storage, config: AppConfig,
     if (buffer.length > config.limits.previewBytes) throw badRequest('FILE_TOO_LARGE', 'Aperçu trop volumineux.');
     if (!input.view) throw badRequest('VIEW_REQUIRED', 'La vue (face, back) est obligatoire pour un aperçu.');
     const info = inspectImage(buffer);
-    if (info.mime !== 'image/png') throw badRequest('PREVIEW_PNG', 'Les aperçus doivent être des PNG.');
+    if (info.mime === 'image/webp' && info.hasAlpha) throw badRequest('PREVIEW_FORMAT', 'Les aperçus doivent être des images opaques (PNG, JPEG ou WebP).');
     const side = Math.max(info.width, info.height), small = Math.min(info.width, info.height);
     if (small < config.limits.previewMinSide || side > config.limits.previewMaxSide) {
       throw badRequest('PREVIEW_SIZE', `Un aperçu doit mesurer entre ${config.limits.previewMinSide} et ${config.limits.previewMaxSide} pixels.`);

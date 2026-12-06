@@ -391,51 +391,34 @@ export function Studio({ id }: { id: string }) {
       const orderViews = PREVIEW_VIEWS.filter(v => product.views.includes(v));
       setPreparing({ step: orderViews.length > 1 ? 'Rendu des aperçus' : 'Rendu de l’aperçu', progress: 0.24 });
       const previews = {} as Record<PreviewView, { assetId: string; url: string }>;
-      let done = 0;
-      for (const previewView of orderViews) {
-        if (!mockupFor(product, previewView)) throw new Error(`Aperçu « ${PREVIEW_LABELS[previewView]} » indisponible pour ce produit.`);
-        setPreparing({ step: `Envoi de l’aperçu ${PREVIEW_LABELS[previewView]}`, progress: 0.3 + (done / orderViews.length) * 0.32 });
-        const blob = await renderPreviewBlob(product, previewView, canvasesRef.current[zoneIdForView(previewView)] ?? null, 1200, 1500, color.hex);
-        const asset = await api.uploadAsset({
-          kind: 'preview',
-          file: blob,
-          filename: `apercu-${previewView}.png`,
-          view: previewView,
-          designId: saved.id,
-        });
-        previews[previewView] = { assetId: asset.id, url: asset.url };
-        done += 1;
-      }
-
       const zones = printedZones(doc, product, PRINT_METHODS[method].minDpi);
       const production: {
         zoneId: string; assetId: string; widthMm: number; heightMm: number; widthPx: number; heightPx: number; dpi: number;
       }[] = [];
-      let zoneDone = 0;
-      for (const printed of zones) {
-        setPreparing({ step: `Fichier de production : ${printed.label}`, progress: 0.64 + (zoneDone / zones.length) * 0.3 });
-        const rendered = await renderProductionPng(doc, product, printed, currentUrls, printed.dpi);
-        const asset = await api.uploadAsset({
-          kind: 'production',
-          file: rendered.blob,
-          filename: `production-${printed.zoneId}.png`,
-          zoneId: printed.zoneId,
-          widthMm: printed.widthMm,
-          heightMm: printed.heightMm,
-          dpi: printed.dpi,
-          designId: saved.id,
-        });
-        production.push({
-          zoneId: printed.zoneId,
-          assetId: asset.id,
-          widthMm: printed.widthMm,
-          heightMm: printed.heightMm,
-          widthPx: rendered.width,
-          heightPx: rendered.height,
-          dpi: printed.dpi,
-        });
-        zoneDone += 1;
+      const total = orderViews.length + zones.length;
+      let finished = 0;
+      const tick = (label: string) => { finished += 1; setPreparing({ step: label, progress: 0.3 + (finished / total) * 0.66 }); };
+      setPreparing({ step: 'Envoi des aperçus et des fichiers', progress: 0.3 });
+
+      // Aperçus légers (JPEG) envoyés en parallèle ; fichiers d'impression : un rendu à la fois (mémoire du téléphone) mais l'envoi part tout de suite.
+      const uploads: Promise<void>[] = [];
+      for (const previewView of orderViews) {
+        if (!mockupFor(product, previewView)) throw new Error(`Aperçu « ${PREVIEW_LABELS[previewView]} » indisponible pour ce produit.`);
+        const blob = await renderPreviewBlob(product, previewView, canvasesRef.current[zoneIdForView(previewView)] ?? null, 1200, 1500, color.hex);
+        uploads.push(api.uploadAsset({ kind: 'preview', file: blob, filename: `apercu-${previewView}.jpg`, view: previewView, designId: saved.id })
+          .then(asset => { previews[previewView] = { assetId: asset.id, url: asset.url }; tick(`Aperçu ${PREVIEW_LABELS[previewView]} envoyé`); }));
       }
+      for (const printed of zones) {
+        const rendered = await renderProductionPng(doc, product, printed, currentUrls, printed.dpi);
+        uploads.push(api.uploadAsset({
+          kind: 'production', file: rendered.blob, filename: `production-${printed.zoneId}.png`, zoneId: printed.zoneId,
+          widthMm: printed.widthMm, heightMm: printed.heightMm, dpi: printed.dpi, designId: saved.id,
+        }).then(asset => {
+          production.push({ zoneId: printed.zoneId, assetId: asset.id, widthMm: printed.widthMm, heightMm: printed.heightMm, widthPx: rendered.width, heightPx: rendered.height, dpi: printed.dpi });
+          tick(`Fichier de production envoyé : ${printed.label}`);
+        }));
+      }
+      await Promise.all(uploads);
 
       setPreparing({ step: 'Nouveau devis serveur', progress: 0.97 });
       const fresh = await api.quote({
@@ -657,7 +640,7 @@ export function Studio({ id }: { id: string }) {
         </Button>
       ) : null}
       <p className="mt-2 text-center text-[10px] leading-relaxed text-ink-400">
-        Quatre aperçus et un PNG de production par zone sont générés avant la commande. Paiement en ligne non activé.
+        Les aperçus et un fichier d’impression par zone sont préparés avant la commande. Paiement en ligne non activé.
       </p>
     </div>
   );
@@ -833,7 +816,7 @@ export function Studio({ id }: { id: string }) {
               <div className="h-full rounded-full bg-cobalt transition-[width] duration-300" style={{ width: `${Math.max(4, Math.round(preparing.progress * 100))}%` }} />
             </div>
             <p className="mt-3 text-[11px] leading-relaxed text-ink-400">
-              Le design est enregistré, puis les quatre aperçus et les PNG de production sont envoyés. Ne fermez pas cette page.
+              Le design est enregistré, puis les aperçus et les fichiers d’impression sont envoyés. Ne fermez pas cette page.
             </p>
             <div className="mt-4 flex justify-end">
               <Button variant="ghost" size="sm" onClick={() => setPreparing(null)}>Masquer</Button>
