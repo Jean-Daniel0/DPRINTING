@@ -55,6 +55,105 @@ async function tintGarment(ctx: CanvasRenderingContext2D, photo: HTMLImageElemen
   ctx.restore();
 }
 
+
+/** Flou rapide (moyenne glissante, deux passes) sur une image à un canal. */
+function boxBlur(src: Float32Array, w: number, h: number, r: number): Float32Array {
+  const tmp = new Float32Array(src.length), out = new Float32Array(src.length);
+  const n = 2 * r + 1;
+  for (let y = 0; y < h; y += 1) {
+    let acc = 0; const row = y * w;
+    for (let x = -r; x <= r; x += 1) acc += src[row + Math.min(w - 1, Math.max(0, x))];
+    for (let x = 0; x < w; x += 1) {
+      tmp[row + x] = acc / n;
+      acc += src[row + Math.min(w - 1, x + r + 1)] - src[row + Math.max(0, x - r)];
+    }
+  }
+  for (let x = 0; x < w; x += 1) {
+    let acc = 0;
+    for (let y = -r; y <= r; y += 1) acc += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+    for (let y = 0; y < h; y += 1) {
+      out[y * w + x] = acc / n;
+      acc += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+    }
+  }
+  return out;
+}
+
+const lumaMaps = new Map<string, { w: number; h: number; luma: Float32Array; coarse: Float32Array; dx: Float32Array; dy: Float32Array; gain: number }>();
+
+/** Relief du tissu tiré de la photo : plis, ombres, grain. Calculé une fois par photo. */
+function fabricMaps(key: string, photo: HTMLImageElement, w: number, h: number) {
+  const hit = lumaMaps.get(key);
+  if (hit) return hit;
+  const [c, cctx] = layer(w, h);
+  cctx.drawImage(photo, 0, 0, w, h);
+  const px = cctx.getImageData(0, 0, w, h).data;
+  const luma = new Float32Array(w * h), alpha = new Float32Array(w * h), la = new Float32Array(w * h);
+  const vals: number[] = [];
+  for (let i = 0; i < w * h; i += 1) {
+    const a = px[i * 4 + 3] / 255;
+    const l = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) / 255;
+    luma[i] = l; alpha[i] = a; la[i] = l * a;
+    if (a > 0.98 && i % 7 === 0) vals.push(l);
+  }
+  // Moyenne locale sans tenir compte du fond transparent (sinon les bords s'assombrissent).
+  const bl = boxBlur(la, w, h, 9), ba = boxBlur(alpha, w, h, 9);
+  const coarse = new Float32Array(w * h);
+  for (let i = 0; i < coarse.length; i += 1) coarse[i] = ba[i] > 0.05 ? bl[i] / ba[i] : luma[i];
+  // Le tissu blanc n'est jamais à 100 % sur la photo : on remonte sa luminosité typique à blanc.
+  vals.sort((a, b) => a - b);
+  const ref = vals.length ? vals[Math.floor(vals.length * 0.9)] : 0.9;
+  const smooth = boxBlur(la, w, h, 2);
+  const dx = new Float32Array(w * h), dy = new Float32Array(w * h);
+  for (let y = 1; y < h - 1; y += 1) for (let x = 1; x < w - 1; x += 1) {
+    const i = y * w + x;
+    dx[i] = smooth[i + 1] - smooth[i - 1];
+    dy[i] = smooth[i + w] - smooth[i - w];
+  }
+  const m = { w, h, luma, coarse, dx, dy, gain: Math.min(1.4, 1 / Math.max(0.55, ref)) };
+  lumaMaps.set(key, m);
+  return m;
+}
+
+/** Fait « entrer » l'impression dans le tissu : elle suit les plis, prend les ombres et la lumière, et ses bords s'adoucissent. */
+function inkIntoFabric(base: CanvasRenderingContext2D, designLayer: HTMLCanvasElement, maps: ReturnType<typeof fabricMaps>): void {
+  const { w, h } = maps;
+  const [soft, sctx] = layer(w, h);
+  if ('filter' in sctx) (sctx as CanvasRenderingContext2D).filter = 'blur(0.6px)';
+  sctx.drawImage(designLayer, 0, 0);
+  const ink = sctx.getImageData(0, 0, w, h).data;
+  const img = base.getImageData(0, 0, w, h);
+  const out = img.data;
+  const WARP = 55; // déformation maximale en pixels : suit les plis sans casser les lignes droites
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const i = y * w + x;
+    // Point de l'impression qui se trouve sous ce pixel, décalé selon la pente des plis.
+    const sx = x - maps.dx[i] * WARP, sy = y - maps.dy[i] * WARP;
+    const x0 = Math.max(0, Math.min(w - 2, Math.floor(sx))), y0 = Math.max(0, Math.min(h - 2, Math.floor(sy)));
+    const fx = Math.max(0, Math.min(1, sx - x0)), fy = Math.max(0, Math.min(1, sy - y0));
+    const k00 = (y0 * w + x0) * 4, k10 = k00 + 4, k01 = k00 + w * 4, k11 = k01 + 4;
+    const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+    const a = (ink[k00 + 3] * w00 + ink[k10 + 3] * w10 + ink[k01 + 3] * w01 + ink[k11 + 3] * w11) / 255;
+    if (a < 0.004) continue;
+    // Couleur de l'encre (les pixels du calque sont non prémultipliés : on pondère par leur opacité).
+    const a00 = ink[k00 + 3] * w00, a10 = ink[k10 + 3] * w10, a01 = ink[k01 + 3] * w01, a11 = ink[k11 + 3] * w11;
+    const tot = a00 + a10 + a01 + a11 || 1;
+    // Lumière : les plis et les ombres de la photo, renforcés, jouent sur l'encre comme sur le tissu.
+    const detail = (maps.luma[i] - maps.coarse[i]) / Math.max(0.35, maps.coarse[i]);
+    const tone = Math.pow(Math.min(1.2, maps.coarse[i] * maps.gain), 1.35) * maps.gain;
+    const shade = Math.max(0.5, Math.min(1.35, tone * (1 + 1.9 * detail)));
+    for (let c = 0; c < 3; c += 1) {
+      const col = (ink[k00 + c] * a00 + ink[k10 + c] * a10 + ink[k01 + c] * a01 + ink[k11 + c] * a11) / tot;
+      const fabric = out[i * 4 + c];
+      // L'encre de sublimation est absorbée par le tissu : un peu de blanc du tissu reste visible.
+      const printed = fabric * (col / 255) * shade;
+      const v = fabric * (1 - a) + printed * a;
+      out[i * 4 + c] = v > 255 ? 255 : v < 0 ? 0 : v;
+    }
+  }
+  base.putImageData(img, 0, 0);
+}
+
 /** Pose le canevas du design sur le produit, à la résolution de la photo. */
 export async function composeProduct(view: MockupView, design: HTMLCanvasElement | null, colorHex?: string): Promise<HTMLCanvasElement> {
   const [photo, mask] = await Promise.all([loadMockupImage(view.photo), loadMockupImage(view.zone)]);
@@ -83,12 +182,7 @@ export async function composeProduct(view: MockupView, design: HTMLCanvasElement
   dctx.globalCompositeOperation = 'destination-in';
   dctx.drawImage(mask, 0, 0, view.width, view.height);
 
-  ctx.save();
-  ctx.globalCompositeOperation = 'multiply';
-  // Le blanc des photos n'est jamais à 100 % : on compense pour garder des couleurs fidèles.
-  if ('filter' in ctx) (ctx as CanvasRenderingContext2D).filter = 'brightness(1.12)';
-  ctx.drawImage(d, 0, 0);
-  ctx.restore();
+  inkIntoFabric(ctx, d, fabricMaps(view.photo, photo, view.width, view.height));
   return out;
 }
 
