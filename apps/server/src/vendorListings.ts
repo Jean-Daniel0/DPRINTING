@@ -29,12 +29,14 @@ export const listingSchema = z.object({
   material: z.string().min(1).max(40),
   previewColorId: z.string().min(1).max(60),
   sizeIds: z.array(z.string().min(1).max(10)).max(20),
+  description: z.string().trim().max(1000).optional(),
+  deliveryTime: z.enum(['3 à 5 jours', '5 à 7 jours', '7 à 10 jours', '10 à 14 jours']).optional(),
   previews: z.object({ face: uuid, back: uuid.optional() }).strict(),
   production: z.array(z.object({ zoneId: z.string().min(1).max(60), assetId: uuid }).strict()).min(1).max(12),
 }).strict();
 
 export type ListingItem = {
-  printMethod: string; material: string; previewColorId: string; sizeIds: string[];
+  printMethod: string; material: string; previewColorId: string; sizeIds: string[]; description?: string; deliveryTime?: string;
   previews: { face: string; back?: string }; production: { zoneId: string; assetId: string }[];
 };
 
@@ -57,12 +59,19 @@ export function registerVendorListings(app: Express, config: AppConfig, sql: Sql
     if (!product.colors.some(c => c.id === body.previewColorId)) throw badRequest('PREVIEW_COLOR', 'Couleur inconnue.');
     const zones = printedZones(check.document, product, method.minDpi);
     if (!zones.length) throw badRequest('NO_PRINT', 'Le design ne contient aucun élément imprimable.');
-    const q = quote({
-      product, printMethod: body.printMethod as never, material: body.material as never,
-      variants: [{ colorId: body.previewColorId, sizeId: body.sizeIds[0] ?? null, quantity: Math.max(1, product.pricing?.minQty ?? 1) }],
-      zones: zones.map(z => ({ zoneId: z.zoneId, widthMm: z.widthMm, heightMm: z.heightMm })),
-    });
-    return { product, zones, unitCents: q.unitPriceCents };
+    if (body.sizeIds.some(id => !product.sizes.includes(id))) throw badRequest('SIZE', 'Taille inconnue.');
+    if (product.sizes.length && !body.sizeIds.length) throw badRequest('SIZE', 'Choisissez au moins une taille.');
+    // Le coût retenu est celui de la taille la plus chère proposée : le prix minimum couvre tous les cas.
+    let unit = 0;
+    for (const sizeId of (body.sizeIds.length ? body.sizeIds : [null])) {
+      const q = quote({
+        product, printMethod: body.printMethod as never, material: body.material as never,
+        variants: [{ colorId: body.previewColorId, sizeId, quantity: Math.max(1, product.pricing?.minQty ?? 1) }],
+        zones: zones.map(z => ({ zoneId: z.zoneId, widthMm: z.widthMm, heightMm: z.heightMm })),
+      });
+      unit = Math.max(unit, q.unitPriceCents);
+    }
+    return { product, zones, unitCents: unit };
   }
 
   app.post('/api/vendor/listings/estimate', csrf, async (req, res) => {
@@ -97,6 +106,7 @@ export function registerVendorListings(app: Express, config: AppConfig, sql: Sql
     const item: ListingItem = {
       printMethod: body.printMethod, material: body.material, previewColorId: body.previewColorId,
       sizeIds: body.sizeIds, previews: body.previews, production: body.production,
+      description: body.description, deliveryTime: body.deliveryTime,
     };
     const id = newId();
     await sql.query(

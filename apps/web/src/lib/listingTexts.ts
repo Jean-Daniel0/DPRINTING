@@ -1,0 +1,69 @@
+/** Descriptions proposées pour la vente sur Vendza : deux variantes par type de produit, modifiables par le vendeur. */
+const TAIL = 'Fabriqué à la demande en Haïti par Dprinting, impression sublimation haute définition sur toute la surface. Livraison en Haïti.';
+
+export const LISTING_TEXTS: Record<string, string[]> = {
+  tshirt: [
+    `T-shirt personnalisé avec votre design imprimé en grand format. Coupe confortable, tissu doux, couleurs vives qui durent au lavage. ${TAIL}`,
+    `Un T-shirt unique, imprimé à la demande : le design est fait pour vous, personne d’autre n’aura le même. Idéal en cadeau ou pour votre équipe. ${TAIL}`,
+  ],
+  sweat: [
+    `Sweat personnalisé, chaud et confortable, avec un design imprimé sur toute la surface. Parfait pour la saison fraîche. ${TAIL}`,
+    `Sweat à col rond, coupe ample et agréable à porter. Un design exclusif, imprimé à la demande, qui ne s’efface pas. ${TAIL}`,
+  ],
+  hoodie: [
+    `Hoodie à capuche personnalisé, doux à l’intérieur, avec un design imprimé en grand. Style streetwear, confort au quotidien. ${TAIL}`,
+    `Un hoodie qui vous ressemble : capuche, poche kangourou et un design exclusif imprimé à la demande. ${TAIL}`,
+  ],
+  polo: [
+    `Polo personnalisé pour homme, élégant et léger. Idéal pour une équipe, une entreprise ou une tenue de tous les jours. ${TAIL}`,
+    `Polo à col classique avec votre design imprimé. Un rendu net et professionnel, pour le travail comme pour les sorties. ${TAIL}`,
+  ],
+  'polo-femme': [
+    `Polo femme personnalisé, coupe ajustée et confortable. Un design imprimé avec soin, élégant au quotidien comme en uniforme. ${TAIL}`,
+    `Polo pour femme avec votre design exclusif. Léger, agréable à porter et facile d’entretien. ${TAIL}`,
+  ],
+  chemise: [
+    `Chemise personnalisée avec un design imprimé sur toute la surface. Une pièce originale pour vous démarquer. ${TAIL}`,
+    `Chemise à col, légère et élégante, avec un motif exclusif imprimé à la demande. ${TAIL}`,
+  ],
+  short: [
+    `Short personnalisé, léger et confortable, avec un design imprimé en grand. Idéal pour le sport, la plage ou les journées chaudes. ${TAIL}`,
+    `Short unique avec votre design : tissu respirant, couleurs éclatantes, imprimé à la demande. ${TAIL}`,
+  ],
+  body: [
+    `Body personnalisé pour bébé, doux pour la peau, avec un design imprimé avec soin. Un cadeau de naissance original. ${TAIL}`,
+    `Body bébé confortable avec un motif exclusif. Parfait pour une naissance, un baptême ou un cadeau qui marque. ${TAIL}`,
+  ],
+  mug: [
+    `Mug personnalisé en céramique avec votre design imprimé tout autour. Brillant, résistant et agréable à utiliser chaque jour. ${TAIL}`,
+    `Le cadeau idéal : un mug unique avec votre photo, votre logo ou votre message, imprimé à la demande. ${TAIL}`,
+  ],
+  gourde: [
+    `Gourde personnalisée, solide et pratique, avec un design imprimé sur toute la surface. Pour le sport, le bureau ou l’école. ${TAIL}`,
+    `Une gourde à votre image : design exclusif, matériau résistant, à emporter partout. ${TAIL}`,
+  ],
+  casquette: [
+    `Casquette personnalisée avec votre logo ou votre design à l’avant. Légère, réglable et confortable. ${TAIL}`,
+    `Casquette unique, idéale pour une équipe, un événement ou un style de tous les jours. ${TAIL}`,
+  ],
+  bob: [
+    `Bob personnalisé avec votre design imprimé. Léger, il protège du soleil et se range facilement. ${TAIL}`,
+    `Bob tendance avec un motif exclusif. Parfait pour l’été, la plage et les sorties. ${TAIL}`,
+  ],
+  sac: [
+    `Sac personnalisé, solide et pratique, avec un design imprimé en grand. Pour les courses, l’école ou les sorties. ${TAIL}`,
+    `Un sac unique avec votre design exclusif, imprimé à la demande. Spacieux et résistant. ${TAIL}`,
+  ],
+  rollup: [
+    `Roll-up personnalisé pour vos événements, boutiques et salons. Grand format imprimé en couleurs, avec structure enroulable facile à transporter. ${TAIL}`,
+    `Affichage roll-up grand format pour faire remarquer votre marque : visuel net, montage rapide, transport simple. ${TAIL}`,
+  ],
+};
+
+export const DEFAULT_LISTING_TEXTS = [
+  `Produit personnalisé avec votre design exclusif, imprimé à la demande. ${TAIL}`,
+  `Un article unique, créé pour vous et imprimé avec soin. ${TAIL}`,
+];
+
+export const textsFor = (productId: string): string[] => LISTING_TEXTS[productId] ?? DEFAULT_LISTING_TEXTS;
+export const DELIVERY_OPTIONS = ['3 à 5 jours', '5 à 7 jours', '7 à 10 jours', '10 à 14 jours'] as const;

@@ -4,6 +4,7 @@ import type { AppConfig } from './config';
 import { notFound } from './errors';
 import type { Sql } from './db';
 import { getAsset } from './assets';
+import { getProduct } from './products';
 import type { Storage } from './storage';
 
 /** Signature des messages Dprinting → Vendza : HMAC-SHA256 de « horodatage.corps », secret partagé (jamais dans le message). */
@@ -13,7 +14,7 @@ export function signMessage(secret: string, timestamp: string, body: string): st
 
 type ListingRow = {
   id: string; vendor_id: string; title: string; price_cents: number; cost_cents: number; product_id: string;
-  item: { previews: { face: string; back?: string } };
+  item: { previews: { face: string; back?: string }; previewColorId: string; sizeIds?: string[]; description?: string; deliveryTime?: string };
 };
 
 /** Envoie le produit à Vendza : texte, prix, et liens temporaires (5 min) vers les aperçus. Le fichier d'impression ne quitte jamais Dprinting. */
@@ -27,14 +28,19 @@ export async function publishToVendza(
   if (!l) return { ok: false, status: 'failed', message: 'Produit introuvable.' };
   try {
     const previews: { view: string; url: string; sha256: string | null }[] = [];
-    for (const [view, id] of Object.entries(l.item.previews)) {
+    // La face d'abord : c'est l'image principale du produit sur Vendza (la base de données ne garde pas l'ordre des clés).
+    const order = ['face', 'back'];
+    for (const [view, id] of Object.entries(l.item.previews).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))) {
       const asset = await getAsset(sql, id as string);
       const url = previewLink(config, asset.id);
       previews.push({ view, url, sha256: asset.checksum });
     }
+    const product = await getProduct(sql, l.product_id, true);
+    const color = product.colors.find(c => c.id === l.item.previewColorId);
     const body = JSON.stringify({
       eventId: crypto.randomUUID(), vendorId: l.vendor_id, listingId: l.id, title: l.title,
       priceHtg: l.price_cents, costHtg: l.cost_cents, productType: l.product_id, previews,
+      description: l.item.description ?? '', deliveryTime: l.item.deliveryTime ?? '', sizes: l.item.sizeIds ?? [], colors: color ? [color.hex] : [],
     });
     const ts = String(Date.now());
     const res = await fetchFn(`${cfg.apiUrl}/api/partner/dprinting/products`, {

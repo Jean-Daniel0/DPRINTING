@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { formatMoney } from '@dprinting/core';
+import { formatMoney, type ProductDef } from '@dprinting/core';
+import { api } from '../lib/api';
+import { DELIVERY_OPTIONS, textsFor } from '../lib/listingTexts';
 import { readDraft } from '../lib/draft';
 import { Link, navigate } from '../lib/router';
 import { useTitle } from '../lib/useTitle';
@@ -23,23 +25,42 @@ export function VendorPublish() {
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [title, setTitle] = useState(draft ? `${draft.productName} personnalisé` : '');
   const [price, setPrice] = useState('');
+  const [product, setProduct] = useState<ProductDef | null>(null);
+  const [sizes, setSizes] = useState<string[]>([]);
+  const [description, setDescription] = useState('');
+  const [delivery, setDelivery] = useState<string>('5 à 7 jours');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ status: string } | null>(null);
 
   const payload = draft ? {
-    designId: draft.designId, printMethod: draft.printMethod, material: draft.material, previewColorId: draft.previewColorId,
-    sizeIds: draft.variants.map(v => v.sizeId).filter((s): s is string => Boolean(s)),
+    designId: draft.designId, printMethod: draft.printMethod, material: draft.material, previewColorId: draft.previewColorId, sizeIds: sizes,
   } : null;
+  const suggestions = draft ? textsFor(draft.productId) : [];
+
+  useEffect(() => {
+    if (!draft) return;
+    api.product(draft.productId).then(r => {
+      setProduct(r.product);
+      setSizes(r.product.sizes);
+    }).catch(() => undefined);
+    setDescription(textsFor(draft.productId)[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     fetch('/api/vendor/me').then(r => (r.ok ? r.json() : null)).then(d => setVendor(d?.vendor ?? null)).catch(() => setVendor(null));
   }, []);
+  const sizesKey = sizes.join(',');
   useEffect(() => {
-    if (!vendor || !payload) return;
-    post('/api/vendor/listings/estimate', payload).then((e: Estimate) => { setEstimate(e); setPrice(String(Math.ceil(e.minPriceCents * 1.3))); }).catch(e => setError(e.message));
+    if (!vendor || !payload || !product) return;
+    if (product.sizes.length && !sizes.length) { setEstimate(null); return; }
+    setError(null);
+    post('/api/vendor/listings/estimate', payload)
+      .then((e: Estimate) => { setEstimate(e); setPrice(prev => (prev ? prev : String(Math.ceil(e.minPriceCents * 1.3)))); })
+      .catch(e => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vendor]);
+  }, [vendor, product, sizesKey]);
 
   if (vendor === undefined) return <Container className="py-24"><Spinner label="Chargement…" /></Container>;
   if (!vendor) { navigate('/vendeur', { replace: true }); return null; }
@@ -60,7 +81,7 @@ export function VendorPublish() {
     setBusy(true); setError(null);
     try {
       const res = await post('/api/vendor/listings', {
-        ...payload, title, priceCents: priceNum,
+        ...payload, title, priceCents: priceNum, description, deliveryTime: delivery,
         previews: { face: draft.previews.face?.assetId, ...(draft.previews.back ? { back: draft.previews.back.assetId } : {}) },
         production: draft.production.map(p => ({ zoneId: p.zoneId, assetId: p.assetId })),
       });
@@ -89,6 +110,35 @@ export function VendorPublish() {
         <label className="block text-sm font-semibold">Titre
           <input value={title} onChange={e => setTitle(e.target.value)} maxLength={80} className="mt-1 w-full rounded-xl border border-ink-300 px-3 py-2.5 text-sm font-normal" />
         </label>
+        <div>
+          <label className="block text-sm font-semibold" htmlFor="desc">Description</label>
+          <div className="mt-1 flex flex-wrap gap-2">
+            {suggestions.map((t, i) => (
+              <button key={i} type="button" onClick={() => setDescription(t)} className={`rounded-full border px-3 py-1 text-xs font-bold ${description === t ? 'border-ink-950 bg-ink-950 text-paper' : 'border-ink-300 text-ink-700 hover:border-ink-500'}`}>Proposition {i + 1}</button>
+            ))}
+          </div>
+          <textarea id="desc" value={description} onChange={e => setDescription(e.target.value)} maxLength={1000} rows={5} className="mt-2 w-full rounded-xl border border-ink-300 px-3 py-2.5 text-sm font-normal" />
+          <p className="mt-1 text-right text-[11px] text-ink-400">{description.length} / 1000</p>
+        </div>
+        {product && product.sizes.length ? (
+          <fieldset>
+            <legend className="text-sm font-semibold">Tailles proposées</legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {product.sizes.map(sz => (
+                <label key={sz} className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-bold ${sizes.includes(sz) ? 'border-ink-950 bg-ink-950 text-paper' : 'border-ink-300 text-ink-700'}`}>
+                  <input type="checkbox" className="sr-only" checked={sizes.includes(sz)} onChange={() => setSizes(cur => (cur.includes(sz) ? cur.filter(x => x !== sz) : product.sizes.filter(x => cur.includes(x) || x === sz)))} />
+                  {sz}
+                </label>
+              ))}
+            </div>
+            {!sizes.length ? <p className="mt-1 text-xs text-red-700">Choisissez au moins une taille.</p> : null}
+          </fieldset>
+        ) : null}
+        <label className="block text-sm font-semibold">Délai de livraison annoncé
+          <select value={delivery} onChange={e => setDelivery(e.target.value)} className="mt-1 w-full rounded-xl border border-ink-300 bg-white px-3 py-2.5 text-sm font-normal">
+            {DELIVERY_OPTIONS.map(o => <option key={o}>{o}</option>)}
+          </select>
+        </label>
         <label className="block text-sm font-semibold">Prix de vente (HTG)
           <input type="number" inputMode="numeric" min={estimate?.minPriceCents ?? 1} value={price} onChange={e => setPrice(e.target.value)} className="mt-1 w-full rounded-xl border border-ink-300 px-3 py-2.5 text-sm font-normal" />
         </label>
@@ -99,7 +149,7 @@ export function VendorPublish() {
         ) : !error ? <Spinner label="Calcul du coût…" /> : null}
         {tooLow ? <Notice tone="warning">Le prix doit être d’au moins {formatMoney(estimate!.minPriceCents)}.</Notice> : null}
         {error ? <Notice tone="danger">{error}</Notice> : null}
-        <Button block size="lg" disabled={busy || !estimate || tooLow || title.trim().length < 3 || !priceNum} onClick={() => void publish()}>
+        <Button block size="lg" disabled={busy || !estimate || tooLow || (product ? product.sizes.length > 0 && !sizes.length : true) || title.trim().length < 3 || !priceNum} onClick={() => void publish()}>
           {busy ? 'Publication…' : 'Publier sur Vendza'}
         </Button>
       </div>
