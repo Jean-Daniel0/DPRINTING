@@ -256,6 +256,10 @@ export const SHORT = garment('short', 'Short', 'Short de bain blanc à cordon, e
 export const BODY = garment('body', 'Body', 'Body blanc à fines bretelles, en polyester stretch pour sublimation. Impression devant et dos.', sides(265, 534, [200, 510]), 1890, ['face', 'back']);
 export const POLO_FEMME = garment('polo-femme', 'Polo femme', 'Polo blanc coupe femme, en polyester pour sublimation. Impression devant et dos, col exclu.', sides(492, 586, [538, 627]), 1590, ['face', 'back']);
 export const CHEMISE = garment('chemise', 'Chemise', 'Chemise blanche à manches longues, en polyester pour sublimation. Impression devant et dos, col exclu.', sides(524, 563, [467, 639]), 2190, ['face', 'back']);
+export const LEGGING = garment('legging', 'Legging', 'Legging blanc taille haute, en polyester stretch pour sublimation. Impression devant et dos.', sides(570, 950, [495, 950]), 1990, ['face', 'back']);
+export const PANTALON_EVASE = garment('pantalon-evase', 'Pantalon évasé', 'Pantalon évasé blanc taille haute, en polyester stretch pour sublimation. Impression devant et dos.', sides(400, 1000, [645, 1000]), 2290, ['face', 'back']);
+export const TSHIRT_FEMME = garment('tshirt-femme', 'T-shirt femme oversize', 'T-shirt blanc oversize coupe femme, en polyester pour sublimation. Impression sur toute la surface du devant.', [{ id: 'front', label: 'Devant', widthMm: 640, heightMm: 650, panel: 'front', offsetTopMm: 0 }], 1190, ['face']);
+export const TSHIRT_HOMME = garment('tshirt-homme', 'T-shirt homme oversize', 'T-shirt blanc oversize coupe homme, en polyester pour sublimation. Impression sur toute la surface du devant.', [{ id: 'front', label: 'Devant', widthMm: 625, heightMm: 680, panel: 'front', offsetTopMm: 0 }], 1190, ['face']);
 export const ROLLUP: ProductDef = {
   id: 'rollup', name: 'Roll-up', description: 'Roll-up 85 × 200 cm en toile polyester, avec enrouleur aluminium. Impression grand format (résolution 50 DPI, adaptée à une vue à distance).',
   category: 'Affichage', model: 'rollup', views: ['face'], active: true,
@@ -276,9 +280,10 @@ export const BAG: ProductDef = {
   zones: single(300, 340, 'Face du sac'), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(990, false),
 };
 
-export const CATALOG_REV = 6;
+export const CATALOG_REV = 7;
 export const PRODUCTS: Record<string, ProductDef> = {
   tshirt: TSHIRT, sweat: SWEATSHIRT, hoodie: HOODIE, polo: POLO, 'polo-femme': POLO_FEMME, chemise: CHEMISE, short: SHORT, body: BODY,
+  legging: LEGGING, 'pantalon-evase': PANTALON_EVASE, 'tshirt-femme': TSHIRT_FEMME, 'tshirt-homme': TSHIRT_HOMME,
   bob: BUCKET_HAT, casquette: CAP, gourde: BOTTLE, mug: MUG, sac: BAG, rollup: ROLLUP,
 };
 

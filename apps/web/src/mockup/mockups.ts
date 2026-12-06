@@ -343,5 +343,97 @@ export const MOCKUPS: Record<string, Partial<Record<'face' | 'back', MockupView>
       ],
       "warp": "none"
     }
+  },
+  "legging": {
+    "face": {
+      "photo": "/mockups/legging-face.webp",
+      "zone": "/mockups/legging-face-zone.png",
+      "tint": "/mockups/legging-face-tint.png",
+      "width": 695,
+      "height": 1100,
+      "bbox": [
+        101,
+        4,
+        674,
+        955
+      ],
+      "warp": "none"
+    },
+    "back": {
+      "photo": "/mockups/legging-back.webp",
+      "zone": "/mockups/legging-back-zone.png",
+      "tint": "/mockups/legging-back-tint.png",
+      "width": 645,
+      "height": 1100,
+      "bbox": [
+        84,
+        5,
+        584,
+        965
+      ],
+      "warp": "none"
+    }
+  },
+  "pantalon-evase": {
+    "face": {
+      "photo": "/mockups/flare-face.webp",
+      "zone": "/mockups/flare-face-zone.png",
+      "tint": "/mockups/flare-face-tint.png",
+      "width": 449,
+      "height": 1100,
+      "bbox": [
+        10,
+        11,
+        439,
+        1089
+      ],
+      "warp": "none"
+    },
+    "back": {
+      "photo": "/mockups/flare-back.webp",
+      "zone": "/mockups/flare-back-zone.png",
+      "tint": "/mockups/flare-back-tint.png",
+      "width": 718,
+      "height": 1100,
+      "bbox": [
+        9,
+        8,
+        709,
+        1091
+      ],
+      "warp": "none"
+    }
+  },
+  "tshirt-femme": {
+    "face": {
+      "photo": "/mockups/tee-femme-face.webp",
+      "zone": "/mockups/tee-femme-face-zone.png",
+      "tint": "/mockups/tee-femme-face-tint.png",
+      "width": 571,
+      "height": 1100,
+      "bbox": [
+        7,
+        270,
+        564,
+        837
+      ],
+      "warp": "none"
+    }
+  },
+  "tshirt-homme": {
+    "face": {
+      "photo": "/mockups/tee-homme-face.webp",
+      "zone": "/mockups/tee-homme-face-zone.png",
+      "tint": "/mockups/tee-homme-face-tint.png",
+      "width": 571,
+      "height": 1100,
+      "bbox": [
+        8,
+        240,
+        563,
+        844
+      ],
+      "warp": "none"
+    }
   }
 };

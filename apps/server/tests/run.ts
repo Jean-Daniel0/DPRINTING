@@ -135,7 +135,7 @@ try {
     assert.ok(tshirt);
     assert.equal(tshirt.pricing.basePriceCents, TSHIRT.pricing.basePriceCents);
     const ids = json.products.map((p: Json) => p.id).sort();
-    assert.deepEqual(ids, ['bob', 'body', 'casquette', 'chemise', 'gourde', 'hoodie', 'mug', 'polo', 'polo-femme', 'rollup', 'sac', 'short', 'sweat', 'tshirt']);
+    assert.deepEqual(ids, ['bob', 'body', 'casquette', 'chemise', 'gourde', 'hoodie', 'legging', 'mug', 'pantalon-evase', 'polo', 'polo-femme', 'rollup', 'sac', 'short', 'sweat', 'tshirt', 'tshirt-femme', 'tshirt-homme']);
     assert.equal(tshirt.zones.length, 2);
     assert.equal(json.products.find((p: Json) => !p.active), undefined);
   });

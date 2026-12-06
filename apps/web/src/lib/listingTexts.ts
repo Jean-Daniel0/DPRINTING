@@ -6,6 +6,22 @@ export const LISTING_TEXTS: Record<string, string[]> = {
     `T-shirt personnalisé avec votre design imprimé en grand format. Coupe confortable, tissu doux, couleurs vives qui durent au lavage. ${TAIL}`,
     `Un T-shirt unique, imprimé à la demande : le design est fait pour vous, personne d’autre n’aura le même. Idéal en cadeau ou pour votre équipe. ${TAIL}`,
   ],
+  'tshirt-femme': [
+    `T-shirt oversize pour femme, ample et confortable, avec votre design imprimé en grand. Un style décontracté qui va avec tout. ${TAIL}`,
+    `T-shirt coupe oversize, doux et léger, avec un design exclusif imprimé à la demande. Idéal au quotidien ou en cadeau. ${TAIL}`,
+  ],
+  'tshirt-homme': [
+    `T-shirt oversize pour homme, coupe ample et épaules tombantes, avec votre design imprimé en grand. ${TAIL}`,
+    `T-shirt oversize confortable, avec un design unique imprimé à la demande. Un look streetwear simple et net. ${TAIL}`,
+  ],
+  legging: [
+    `Legging taille haute personnalisé, moulant et extensible, avec un design imprimé sur toute la surface. Parfait pour le sport et le quotidien. ${TAIL}`,
+    `Un legging qui vous ressemble : tissu stretch, taille haute qui tient bien, et un motif exclusif imprimé à la demande. ${TAIL}`,
+  ],
+  'pantalon-evase': [
+    `Pantalon évasé taille haute personnalisé, style rétro et confortable, avec votre design imprimé. ${TAIL}`,
+    `Pantalon flare extensible, ajusté aux hanches et évasé vers le bas, avec un motif exclusif imprimé à la demande. ${TAIL}`,
+  ],
   sweat: [
     `Sweat personnalisé, chaud et confortable, avec un design imprimé sur toute la surface. Parfait pour la saison fraîche. ${TAIL}`,
     `Sweat à col rond, coupe ample et agréable à porter. Un design exclusif, imprimé à la demande, qui ne s’efface pas. ${TAIL}`,
