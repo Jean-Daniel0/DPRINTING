@@ -258,8 +258,8 @@ export const POLO_FEMME = garment('polo-femme', 'Polo femme', 'Polo blanc coupe 
 export const CHEMISE = garment('chemise', 'Chemise', 'Chemise blanche à manches longues, en polyester pour sublimation. Impression devant et dos, col exclu.', sides(524, 563, [467, 639]), 2190, ['face', 'back']);
 export const LEGGING = garment('legging', 'Legging', 'Legging blanc taille haute, en polyester stretch pour sublimation. Impression devant et dos.', sides(570, 950, [495, 950]), 1990, ['face', 'back']);
 export const PANTALON_EVASE = garment('pantalon-evase', 'Pantalon évasé', 'Pantalon évasé blanc taille haute, en polyester stretch pour sublimation. Impression devant et dos.', sides(400, 1000, [645, 1000]), 2290, ['face', 'back']);
-export const TSHIRT_FEMME = garment('tshirt-femme', 'T-shirt femme oversize', 'T-shirt blanc oversize coupe femme, en polyester pour sublimation. Impression sur toute la surface du devant.', [{ id: 'front', label: 'Devant', widthMm: 640, heightMm: 650, panel: 'front', offsetTopMm: 0 }], 1190, ['face']);
-export const TSHIRT_HOMME = garment('tshirt-homme', 'T-shirt homme oversize', 'T-shirt blanc oversize coupe homme, en polyester pour sublimation. Impression sur toute la surface du devant.', [{ id: 'front', label: 'Devant', widthMm: 625, heightMm: 680, panel: 'front', offsetTopMm: 0 }], 1190, ['face']);
+export const TSHIRT_FEMME = garment('tshirt-femme', 'T-shirt femme oversize', 'T-shirt blanc oversize coupe femme, en polyester pour sublimation. Impression sur toute la surface, devant et dos.', sides(640, 650, [600, 700]), 1190, ['face', 'back']);
+export const TSHIRT_HOMME = garment('tshirt-homme', 'T-shirt homme oversize', 'T-shirt blanc oversize coupe homme, en polyester pour sublimation. Impression sur toute la surface, devant et dos.', sides(625, 680, [630, 690]), 1190, ['face', 'back']);
 export const ROLLUP: ProductDef = {
   id: 'rollup', name: 'Roll-up', description: 'Roll-up 85 × 200 cm en toile polyester, avec enrouleur aluminium. Impression grand format (résolution 50 DPI, adaptée à une vue à distance).',
   category: 'Affichage', model: 'rollup', views: ['face'], active: true,
@@ -273,6 +273,20 @@ export const MUG: ProductDef = {
   materials: ['ceramic'], defaultMaterial: 'ceramic', methods: SUBLIMATION_ONLY,
   zones: single(226, 94, 'Tour du mug', true), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(790, false),
 };
+const drink = (id: string, name: string, description: string, w: number, h: number, label: string, price: number, mat: MaterialId): ProductDef => ({
+  id, name, description, category: 'Accessoires', model: id, views: ['face'], active: true,
+  materials: [mat], defaultMaterial: mat, methods: SUBLIMATION_ONLY, zones: single(w, h, label, true), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(price, false),
+});
+export const TUMBLER = drink('tumbler', 'Tumbler 40 oz', 'Grand tumbler blanc isotherme de 1,2 L avec poignée, couvercle et paille. Le motif fait le tour du tumbler.', 250, 190, 'Tour du tumbler', 1990, 'aluminium');
+export const MUG_VOYAGE = drink('mug-voyage', 'Mug de voyage', 'Mug de voyage blanc en inox, 400 ml, avec poignée et couvercle. Le motif fait le tour du mug.', 235, 115, 'Tour du mug', 1290, 'aluminium');
+export const BOUTEILLE = drink('bouteille', 'Bouteille isotherme', 'Bouteille isotherme blanche en inox, 750 ml, bouchon vissé. Le motif fait le tour de la bouteille.', 200, 210, 'Tour de la bouteille', 1590, 'aluminium');
+export const THERMOS = drink('thermos', 'Thermos', 'Thermos blanc en inox, 500 ml, garde le chaud et le froid. Le motif fait le tour du thermos.', 190, 170, 'Tour du thermos', 1490, 'aluminium');
+export const TOILE: ProductDef = {
+  id: 'toile', name: 'Toile', description: 'Toile blanche sur châssis en bois, 40 × 50 cm, prête à accrocher. Impression sur toute la face.',
+  category: 'Affichage', model: 'toile', views: ['face'], active: true,
+  materials: ['polyester'], defaultMaterial: 'polyester', methods: SUBLIMATION_ONLY,
+  zones: single(400, 500, 'Face de la toile'), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(1490, false),
+};
 export const BAG: ProductDef = {
   id: 'sac', name: 'Sac cabas', description: 'Sac cabas blanc à anses en cordon. Impression sur toute la face visible.',
   category: 'Accessoires', model: 'sac', views: ['face'], active: true,
@@ -280,11 +294,11 @@ export const BAG: ProductDef = {
   zones: single(300, 340, 'Face du sac'), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(990, false),
 };
 
-export const CATALOG_REV = 7;
+export const CATALOG_REV = 8;
 export const PRODUCTS: Record<string, ProductDef> = {
   tshirt: TSHIRT, sweat: SWEATSHIRT, hoodie: HOODIE, polo: POLO, 'polo-femme': POLO_FEMME, chemise: CHEMISE, short: SHORT, body: BODY,
   legging: LEGGING, 'pantalon-evase': PANTALON_EVASE, 'tshirt-femme': TSHIRT_FEMME, 'tshirt-homme': TSHIRT_HOMME,
-  bob: BUCKET_HAT, casquette: CAP, gourde: BOTTLE, mug: MUG, sac: BAG, rollup: ROLLUP,
+  bob: BUCKET_HAT, casquette: CAP, gourde: BOTTLE, mug: MUG, tumbler: TUMBLER, 'mug-voyage': MUG_VOYAGE, bouteille: BOUTEILLE, thermos: THERMOS, toile: TOILE, sac: BAG, rollup: ROLLUP,
 };
 
 /** Luminosité perçue 0..1 d'une couleur #rrggbb. */

@@ -418,6 +418,20 @@ export const MOCKUPS: Record<string, Partial<Record<'face' | 'back', MockupView>
         837
       ],
       "warp": "none"
+    },
+    "back": {
+      "photo": "/mockups/tee-femme-back.webp",
+      "zone": "/mockups/tee-femme-back-zone.png",
+      "tint": "/mockups/tee-femme-back-tint.png",
+      "width": 532,
+      "height": 1100,
+      "bbox": [
+        6,
+        245,
+        527,
+        915
+      ],
+      "warp": "none"
     }
   },
   "tshirt-homme": {
@@ -434,6 +448,95 @@ export const MOCKUPS: Record<string, Partial<Record<'face' | 'back', MockupView>
         844
       ],
       "warp": "none"
+    },
+    "back": {
+      "photo": "/mockups/tee-homme-back.webp",
+      "zone": "/mockups/tee-homme-back-zone.png",
+      "tint": "/mockups/tee-homme-back-tint.png",
+      "width": 589,
+      "height": 1100,
+      "bbox": [
+        6,
+        227,
+        583,
+        856
+      ],
+      "warp": "none"
+    }
+  },
+  "toile": {
+    "face": {
+      "photo": "/mockups/toile-face.webp",
+      "zone": "/mockups/toile-face-zone.png",
+      "width": 1137,
+      "height": 1100,
+      "bbox": [
+        312,
+        15,
+        1119,
+        1082
+      ],
+      "warp": "none"
+    }
+  },
+  "tumbler": {
+    "face": {
+      "photo": "/mockups/tumbler-face.webp",
+      "zone": "/mockups/tumbler-face-zone.png",
+      "width": 523,
+      "height": 1100,
+      "bbox": [
+        13,
+        273,
+        351,
+        1087
+      ],
+      "warp": "cylinder"
+    }
+  },
+  "mug-voyage": {
+    "face": {
+      "photo": "/mockups/mug-voyage-face.webp",
+      "zone": "/mockups/mug-voyage-face-zone.png",
+      "width": 876,
+      "height": 1100,
+      "bbox": [
+        291,
+        12,
+        863,
+        922
+      ],
+      "warp": "cylinder"
+    }
+  },
+  "bouteille": {
+    "face": {
+      "photo": "/mockups/bouteille-face.webp",
+      "zone": "/mockups/bouteille-face-zone.png",
+      "width": 293,
+      "height": 1100,
+      "bbox": [
+        8,
+        117,
+        284,
+        1091
+      ],
+      "warp": "cylinder"
+    }
+  },
+  "thermos": {
+    "face": {
+      "photo": "/mockups/thermos-face.webp",
+      "zone": "/mockups/thermos-face-zone.png",
+      "width": 362,
+      "height": 1100,
+      "bbox": [
+        14,
+        181,
+        348,
+        1047
+      ],
+      "warp": "cylinder"
     }
   }
 };

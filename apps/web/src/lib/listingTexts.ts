@@ -54,6 +54,26 @@ export const LISTING_TEXTS: Record<string, string[]> = {
     `Mug personnalisé en céramique avec votre design imprimé tout autour. Brillant, résistant et agréable à utiliser chaque jour. ${TAIL}`,
     `Le cadeau idéal : un mug unique avec votre photo, votre logo ou votre message, imprimé à la demande. ${TAIL}`,
   ],
+  tumbler: [
+    `Grand tumbler isotherme de 1,2 L avec poignée, couvercle et paille. Il garde vos boissons fraîches ou chaudes, avec votre design tout autour. ${TAIL}`,
+    `Le tumbler à emporter partout : poignée confortable, paille incluse et un motif exclusif imprimé à la demande. ${TAIL}`,
+  ],
+  'mug-voyage': [
+    `Mug de voyage en inox avec poignée et couvercle, parfait pour le café en route. Votre design fait tout le tour. ${TAIL}`,
+    `Un mug de voyage solide et personnalisé, qui garde la chaleur plus longtemps. Idéal en cadeau ou pour votre équipe. ${TAIL}`,
+  ],
+  bouteille: [
+    `Bouteille isotherme en inox de 750 ml, avec votre design imprimé sur tout le tour. Fraîche ou chaude, à emporter partout. ${TAIL}`,
+    `Une bouteille à votre image : solide, étanche et personnalisée à la demande. Parfaite pour le sport, l’école ou le travail. ${TAIL}`,
+  ],
+  thermos: [
+    `Thermos en inox de 500 ml qui garde le chaud et le froid, avec votre design imprimé tout autour. ${TAIL}`,
+    `Un thermos pratique et élégant, personnalisé à la demande. Idéal pour le thé, le café ou l’eau fraîche. ${TAIL}`,
+  ],
+  toile: [
+    `Toile personnalisée sur châssis en bois, prête à accrocher, avec votre photo ou votre œuvre imprimée en grand. Un bel objet de décoration. ${TAIL}`,
+    `Transformez votre design ou une photo souvenir en tableau. Toile tendue sur châssis, couleurs vives qui durent. ${TAIL}`,
+  ],
   gourde: [
     `Gourde personnalisée, solide et pratique, avec un design imprimé sur toute la surface. Pour le sport, le bureau ou l’école. ${TAIL}`,
     `Une gourde à votre image : design exclusif, matériau résistant, à emporter partout. ${TAIL}`,
