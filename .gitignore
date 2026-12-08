@@ -6,3 +6,7 @@ dist
 *.log
 .DS_Store
 tools/out
+
+# Données locales de développement (base PGlite et fichiers d'essai) : jamais dans le dépôt
+.data
+apps/server/.data
