@@ -91,7 +91,7 @@ export function Home() {
             </dl>
           </div>
           <div className="relative hidden sm:block">
-            <img src="/hero.webp" alt="Mannequins portant des produits blancs imprimés du logo DPRINTING : polo, T-shirt, casquette, bob, short et tumbler" width={563} height={1000} className="mx-auto h-auto max-h-[520px] w-auto max-w-[300px] object-contain drop-shadow-xl lg:max-h-[600px] lg:max-w-[340px]" />
+            <img src="/hero-2.webp" alt="Mannequins portant des produits blancs imprimés du logo DPRINTING : polo, T-shirt, casquette, bob, short et tumbler" width={563} height={1000} className="mx-auto h-auto max-h-[520px] w-auto max-w-[300px] object-contain drop-shadow-xl lg:max-h-[600px] lg:max-w-[340px]" />
           </div>
         </Container>
       </section>
