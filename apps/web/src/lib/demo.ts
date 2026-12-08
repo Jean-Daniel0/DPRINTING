@@ -34,6 +34,7 @@ const PLACEMENT: Record<string, Placement> = {
   toile: { cx: 0.5, cy: 0.5, w: 0.6 },
   'tshirt-femme:back': { cx: 0.5, cy: 0.3, w: 0.45 },
   'tshirt-homme:back': { cx: 0.5, cy: 0.3, w: 0.45 },
+  maillot: { cx: 0.5, cy: 0.45, w: 0.5 },
   rollup: { cx: 0.5, cy: 0.4, w: 0.7 },
   'polo:back': { cx: 0.5, cy: 0.3, w: 0.45 },
   'polo-femme:back': { cx: 0.5, cy: 0.3, w: 0.45 },

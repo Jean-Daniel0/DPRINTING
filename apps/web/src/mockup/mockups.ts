@@ -538,5 +538,21 @@ export const MOCKUPS: Record<string, Partial<Record<'face' | 'back', MockupView>
       ],
       "warp": "cylinder"
     }
+  },
+  "maillot": {
+    "face": {
+      "photo": "/mockups/maillot-face.webp",
+      "zone": "/mockups/maillot-face-zone.png",
+      "tint": "/mockups/maillot-face-tint.png",
+      "width": 719,
+      "height": 1100,
+      "bbox": [
+        203,
+        271,
+        546,
+        985
+      ],
+      "warp": "none"
+    }
   }
 };

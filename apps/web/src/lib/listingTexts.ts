@@ -54,6 +54,10 @@ export const LISTING_TEXTS: Record<string, string[]> = {
     `Mug personnalisé en céramique avec votre design imprimé tout autour. Brillant, résistant et agréable à utiliser chaque jour. ${TAIL}`,
     `Le cadeau idéal : un mug unique avec votre photo, votre logo ou votre message, imprimé à la demande. ${TAIL}`,
   ],
+  maillot: [
+    `Maillot de bain une pièce personnalisé, coupe asymétrique, tissu stretch qui épouse le corps. Votre motif imprimé sur toute la surface. ${TAIL}`,
+    `Un maillot une pièce qui se démarque : coupe moderne, séchage rapide et un design exclusif imprimé à la demande. ${TAIL}`,
+  ],
   tumbler: [
     `Grand tumbler isotherme de 1,2 L avec poignée, couvercle et paille. Il garde vos boissons fraîches ou chaudes, avec votre design tout autour. ${TAIL}`,
     `Le tumbler à emporter partout : poignée confortable, paille incluse et un motif exclusif imprimé à la demande. ${TAIL}`,

@@ -260,6 +260,7 @@ export const LEGGING = garment('legging', 'Legging', 'Legging blanc taille haute
 export const PANTALON_EVASE = garment('pantalon-evase', 'Pantalon évasé', 'Pantalon évasé blanc taille haute, en polyester stretch pour sublimation. Impression devant et dos.', sides(400, 1000, [645, 1000]), 2290, ['face', 'back']);
 export const TSHIRT_FEMME = garment('tshirt-femme', 'T-shirt femme oversize', 'T-shirt blanc oversize coupe femme, en polyester pour sublimation. Impression sur toute la surface, devant et dos.', sides(640, 650, [600, 700]), 1190, ['face', 'back']);
 export const TSHIRT_HOMME = garment('tshirt-homme', 'T-shirt homme oversize', 'T-shirt blanc oversize coupe homme, en polyester pour sublimation. Impression sur toute la surface, devant et dos.', sides(625, 680, [630, 690]), 1190, ['face', 'back']);
+export const MAILLOT = garment('maillot', 'Maillot de bain', 'Maillot de bain une pièce blanc, asymétrique, en polyester stretch pour sublimation. Impression sur toute la surface du devant.', [{ id: 'front', label: 'Devant', widthMm: 200, heightMm: 400, panel: 'front', offsetTopMm: 0 }], 2190, ['face']);
 export const ROLLUP: ProductDef = {
   id: 'rollup', name: 'Roll-up', description: 'Roll-up 85 × 200 cm en toile polyester, avec enrouleur aluminium. Impression grand format (résolution 50 DPI, adaptée à une vue à distance).',
   category: 'Affichage', model: 'rollup', views: ['face'], active: true,
@@ -294,9 +295,9 @@ export const BAG: ProductDef = {
   zones: single(300, 340, 'Face du sac'), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(990, false),
 };
 
-export const CATALOG_REV = 8;
+export const CATALOG_REV = 9;
 export const PRODUCTS: Record<string, ProductDef> = {
-  tshirt: TSHIRT, sweat: SWEATSHIRT, hoodie: HOODIE, polo: POLO, 'polo-femme': POLO_FEMME, chemise: CHEMISE, short: SHORT, body: BODY,
+  tshirt: TSHIRT, sweat: SWEATSHIRT, hoodie: HOODIE, polo: POLO, 'polo-femme': POLO_FEMME, chemise: CHEMISE, short: SHORT, body: BODY, maillot: MAILLOT,
   legging: LEGGING, 'pantalon-evase': PANTALON_EVASE, 'tshirt-femme': TSHIRT_FEMME, 'tshirt-homme': TSHIRT_HOMME,
   bob: BUCKET_HAT, casquette: CAP, gourde: BOTTLE, mug: MUG, tumbler: TUMBLER, 'mug-voyage': MUG_VOYAGE, bouteille: BOUTEILLE, thermos: THERMOS, toile: TOILE, sac: BAG, rollup: ROLLUP,
 };
