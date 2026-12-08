@@ -57,9 +57,9 @@ Render (`sync: false`) :
 
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
+- `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` (saisies dans Render, jamais dans le dépôt)
 
-Toutes les autres (`NODE_ENV`, `PUBLIC_URL`, `STORAGE_DRIVER`, `SUPABASE_BUCKET`, `SESSION_SECRET`,
-`ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `DATABASE_URL`) ont une valeur par défaut dans `render.yaml`
+Toutes les autres (`NODE_ENV`, `PUBLIC_URL`, `STORAGE_DRIVER`, `SUPABASE_BUCKET`, `SESSION_SECRET`) ont une valeur par défaut dans `render.yaml`
 ou dans le code.
 
 Point important : `NODE_ENV=production` fait ignorer les `devDependencies` par `npm install`, or Vite en

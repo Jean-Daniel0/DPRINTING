@@ -1,5 +1,5 @@
-# Render Blueprint — seules SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont obligatoires (sync: false).
-# Toutes les autres variables reçoivent des valeurs par défaut dans le serveur.
+# Render Blueprint. Aucun secret dans ce fichier : les variables marquées sync: false (SUPABASE_*, ADMIN_*, DATABASE_URL)
+# se saisissent uniquement dans le tableau de bord Render. Les autres ont une valeur par défaut dans le serveur.
 # Le build force --include=dev : NODE_ENV=production ferait sinon ignorer Vite (devDependency).
 
 services:
@@ -29,8 +29,8 @@ services:
       - key: SESSION_SECRET
         generateValue: true
       - key: ADMIN_EMAIL
-        value: admin@dprinting.local
+        sync: false
       - key: ADMIN_PASSWORD_HASH
-        value: scrypt$16384$8$1$X+5395ez942RloH08PFH2Q==$EjCoyK+ythNmbN3TiNRZ8XY35lTQqdNr6HKNLOxPZv2j7enw8aOJ1e6aFDPVN7oSRG3IXoXsrsixGdgotr8Mgg==
+        sync: false
       - key: DATABASE_URL
-        value: postgresql://postgres.nlbtjysridayzbkrjukn:2eGiYsFIuC9N0wC6IEYHa64lbQf-FPAi@aws-0-eu-west-3.pooler.supabase.com:5432/postgres
+        sync: false
