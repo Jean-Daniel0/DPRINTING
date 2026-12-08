@@ -66,7 +66,7 @@ export function Home() {
     <>
       <section className="relative overflow-hidden border-b border-ink-200">
         <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-gold/20 blur-3xl" />
-        <Container className="grid items-center gap-10 py-6 sm:py-10 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:py-16">
+        <Container className="grid items-center gap-10 py-6 sm:py-10 sm:grid-cols-[1fr_auto] lg:gap-14 lg:py-14">
           <div>
             <div className="hidden flex-wrap items-center gap-2 sm:flex">
               <Badge tone="gold"><Sparkles size={12} /> Sublimation grand format</Badge>
@@ -91,10 +91,7 @@ export function Home() {
             </dl>
           </div>
           <div className="relative hidden sm:block">
-            <img src="/hero.webp" alt="Sweat à capuche blanc imprimé du logo DPRINTING" width={900} height={1600} className="aspect-[4/5] w-full rounded-3xl bg-black object-cover object-[50%_30%] shadow-lift" />
-            <div className="absolute left-3 top-3 rounded-full border border-white/70 bg-white/85 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-700 shadow-soft backdrop-blur">
-              Exemple de rendu
-            </div>
+            <img src="/hero.webp" alt="Mannequins portant des produits blancs imprimés du logo DPRINTING : polo, T-shirt, casquette, bob, short et tumbler" width={563} height={1000} className="mx-auto h-auto max-h-[520px] w-auto max-w-[300px] object-contain drop-shadow-xl lg:max-h-[600px] lg:max-w-[340px]" />
           </div>
         </Container>
       </section>
