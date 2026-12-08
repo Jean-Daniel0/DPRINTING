@@ -107,24 +107,25 @@ export const SUBLIMATION_COLORS: ColorOption[] = [
 const SUBLIMATION_ONLY = ['sublimation'] as PrintMethodId[];
 const GARMENT_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
 // Devise : la gourde haïtienne (HTG), en unités entières (1 unité = 1 gourde, pas de centimes).
-// TAUX PROVISOIRE : les prix ci-dessous ont été saisis en centimes d'euro, puis convertis à ce taux, arrondis aux 5 gourdes.
-// À remplacer par les vrais prix en gourdes (le jour où le propriétaire les donne, on retire cette conversion).
+// Prix tout compris : le prix du produit contient déjà l'impression pleine surface (devant et dos). Valeurs approximatives
+// données par le propriétaire d'après les prix d'achat sur 1688 ; les produits non cités ont été estimés dans les mêmes proportions.
 export const EUR_TO_HTG = 150;
+// Autres méthodes d'impression (non proposées aujourd'hui) : anciens tarifs convertis, à revoir si elles sont ouvertes.
 const htg = (eurCents: number, step = 5): number => Math.round((eurCents * EUR_TO_HTG) / 100 / step) * step;
-const GARMENT_SURCHARGE = Object.fromEntries(Object.entries({ XS: 0, S: 0, M: 0, L: 100, XL: 200, '2XL': 300, '3XL': 400 }).map(([k, v]) => [k, htg(v)]));
+const GARMENT_SURCHARGE: Record<string, number> = { XS: 0, S: 0, M: 0, L: 50, XL: 100, '2XL': 150, '3XL': 200 };
 const TIERS = [
   { minQty: 1, discountPct: 0 }, { minQty: 6, discountPct: 8 }, { minQty: 13, discountPct: 12 },
   { minQty: 25, discountPct: 18 }, { minQty: 50, discountPct: 22 },
 ];
-const pricingOf = (basePriceEurCents: number, sizes: boolean, perDm2EurCents = 18): PricingRules => ({
+const pricingOf = (priceHtg: number, sizes: boolean): PricingRules => ({
   currency: 'HTG',
-  basePriceCents: htg(basePriceEurCents),
+  basePriceCents: priceHtg,
   sizeSurchargeCents: sizes ? GARMENT_SURCHARGE : {},
   colorSurchargeCents: {},
   methods: {
     dtf: { setupCents: 0, baseCents: htg(180), perDm2Cents: htg(22, 1) },
     dtg: { setupCents: 0, baseCents: htg(250), perDm2Cents: htg(28, 1) },
-    sublimation: { setupCents: 0, baseCents: htg(150), perDm2Cents: htg(perDm2EurCents, 1) },
+    sublimation: { setupCents: 0, baseCents: 0, perDm2Cents: 0 },
     screen: { setupCents: htg(1500), baseCents: htg(120), perDm2Cents: htg(15, 1) },
     vinyl: { setupCents: htg(300), baseCents: htg(100), perDm2Cents: htg(10, 1) },
     embroidery: { setupCents: htg(900), baseCents: htg(300), perDm2Cents: htg(40, 1) },
@@ -158,7 +159,7 @@ export const TSHIRT: ProductDef = {
   zones: sides(600, 700),
   colors: SUBLIMATION_COLORS,
   sizes: GARMENT_SIZES,
-  pricing: pricingOf(1190, true),
+  pricing: pricingOf(650, true),
 };
 
 export const SWEATSHIRT: ProductDef = {
@@ -175,7 +176,7 @@ export const SWEATSHIRT: ProductDef = {
   zones: sides(520, 570, [500, 610]),
   colors: SUBLIMATION_COLORS,
   sizes: GARMENT_SIZES,
-  pricing: pricingOf(2290, true),
+  pricing: pricingOf(1000, true),
 };
 
 export const HOODIE: ProductDef = {
@@ -192,7 +193,7 @@ export const HOODIE: ProductDef = {
   zones: sides(510, 620, [520, 670]),
   colors: SUBLIMATION_COLORS,
   sizes: GARMENT_SIZES,
-  pricing: pricingOf(2990, true),
+  pricing: pricingOf(1250, true),
 };
 
 export const BUCKET_HAT: ProductDef = {
@@ -209,7 +210,7 @@ export const BUCKET_HAT: ProductDef = {
   zones: single(360, 255, 'Bob'),
   colors: SUBLIMATION_COLORS,
   sizes: [],
-  pricing: pricingOf(1190, false),
+  pricing: pricingOf(555, false),
 };
 
 export const CAP: ProductDef = {
@@ -226,7 +227,7 @@ export const CAP: ProductDef = {
   zones: single(200, 210, 'Casquette'),
   colors: WHITE_ONLY,
   sizes: [],
-  pricing: pricingOf(1090, false),
+  pricing: pricingOf(510, false),
 };
 
 export const BOTTLE: ProductDef = {
@@ -243,7 +244,7 @@ export const BOTTLE: ProductDef = {
   zones: single(230, 190, 'Tour de la gourde', true),
   colors: WHITE_ONLY,
   sizes: [],
-  pricing: pricingOf(1290, false),
+  pricing: pricingOf(1225, false),
 };
 
 const garment = (id: string, name: string, description: string, zones: PrintZone[], price: number, views: ('face' | 'back')[], sizes = true): ProductDef => ({
@@ -251,51 +252,51 @@ const garment = (id: string, name: string, description: string, zones: PrintZone
   materials: ['polyester'], defaultMaterial: 'polyester', methods: SUBLIMATION_ONLY, zones, colors: SUBLIMATION_COLORS,
   sizes: sizes ? GARMENT_SIZES : [], pricing: pricingOf(price, sizes),
 });
-export const POLO = garment('polo', 'Polo', 'Polo blanc à col, en polyester pour sublimation. Impression devant et dos, col exclu.', sides(518, 634, [525, 680]), 1590, ['face', 'back']);
-export const SHORT = garment('short', 'Short', 'Short de bain blanc à cordon, en polyester pour sublimation. Impression devant et dos.', sides(400, 410, [390, 410]), 1590, ['face', 'back']);
-export const BODY = garment('body', 'Body', 'Body blanc à fines bretelles, en polyester stretch pour sublimation. Impression devant et dos.', sides(265, 534, [200, 510]), 1890, ['face', 'back']);
-export const POLO_FEMME = garment('polo-femme', 'Polo femme', 'Polo blanc coupe femme, en polyester pour sublimation. Impression devant et dos, col exclu.', sides(492, 586, [538, 627]), 1590, ['face', 'back']);
-export const CHEMISE = garment('chemise', 'Chemise', 'Chemise blanche à manches longues, en polyester pour sublimation. Impression devant et dos, col exclu.', sides(524, 563, [467, 639]), 2190, ['face', 'back']);
-export const LEGGING = garment('legging', 'Legging', 'Legging blanc taille haute, en polyester stretch pour sublimation. Impression devant et dos.', sides(570, 950, [495, 950]), 1990, ['face', 'back']);
-export const PANTALON_EVASE = garment('pantalon-evase', 'Pantalon évasé', 'Pantalon évasé blanc taille haute, en polyester stretch pour sublimation. Impression devant et dos.', sides(400, 1000, [645, 1000]), 2290, ['face', 'back']);
-export const TSHIRT_FEMME = garment('tshirt-femme', 'T-shirt femme oversize', 'T-shirt blanc oversize coupe femme, en polyester pour sublimation. Impression sur toute la surface, devant et dos.', sides(640, 650, [600, 700]), 1190, ['face', 'back']);
-export const TSHIRT_HOMME = garment('tshirt-homme', 'T-shirt homme oversize', 'T-shirt blanc oversize coupe homme, en polyester pour sublimation. Impression sur toute la surface, devant et dos.', sides(625, 680, [630, 690]), 1190, ['face', 'back']);
-export const MAILLOT = garment('maillot', 'Maillot de bain', 'Maillot de bain une pièce blanc, asymétrique, en polyester stretch pour sublimation. Impression sur toute la surface du devant.', [{ id: 'front', label: 'Devant', widthMm: 200, heightMm: 400, panel: 'front', offsetTopMm: 0 }], 2190, ['face']);
+export const POLO = garment('polo', 'Polo', 'Polo blanc à col, en polyester pour sublimation. Impression devant et dos, col exclu.', sides(518, 634, [525, 680]), 740, ['face', 'back']);
+export const SHORT = garment('short', 'Short', 'Short de bain blanc à cordon, en polyester pour sublimation. Impression devant et dos.', sides(400, 410, [390, 410]), 740, ['face', 'back']);
+export const BODY = garment('body', 'Body', 'Body blanc à fines bretelles, en polyester stretch pour sublimation. Impression devant et dos.', sides(265, 534, [200, 510]), 885, ['face', 'back']);
+export const POLO_FEMME = garment('polo-femme', 'Polo femme', 'Polo blanc coupe femme, en polyester pour sublimation. Impression devant et dos, col exclu.', sides(492, 586, [538, 627]), 740, ['face', 'back']);
+export const CHEMISE = garment('chemise', 'Chemise', 'Chemise blanche à manches longues, en polyester pour sublimation. Impression devant et dos, col exclu.', sides(524, 563, [467, 639]), 1025, ['face', 'back']);
+export const LEGGING = garment('legging', 'Legging', 'Legging blanc taille haute, en polyester stretch pour sublimation. Impression devant et dos.', sides(570, 950, [495, 950]), 930, ['face', 'back']);
+export const PANTALON_EVASE = garment('pantalon-evase', 'Pantalon évasé', 'Pantalon évasé blanc taille haute, en polyester stretch pour sublimation. Impression devant et dos.', sides(400, 1000, [645, 1000]), 1070, ['face', 'back']);
+export const TSHIRT_FEMME = garment('tshirt-femme', 'T-shirt femme oversize', 'T-shirt blanc oversize coupe femme, en polyester pour sublimation. Impression sur toute la surface, devant et dos.', sides(640, 650, [600, 700]), 650, ['face', 'back']);
+export const TSHIRT_HOMME = garment('tshirt-homme', 'T-shirt homme oversize', 'T-shirt blanc oversize coupe homme, en polyester pour sublimation. Impression sur toute la surface, devant et dos.', sides(625, 680, [630, 690]), 650, ['face', 'back']);
+export const MAILLOT = garment('maillot', 'Maillot de bain', 'Maillot de bain une pièce blanc, asymétrique, en polyester stretch pour sublimation. Impression sur toute la surface du devant.', [{ id: 'front', label: 'Devant', widthMm: 200, heightMm: 400, panel: 'front', offsetTopMm: 0 }], 1025, ['face']);
 export const ROLLUP: ProductDef = {
   id: 'rollup', name: 'Roll-up', description: 'Roll-up 85 × 200 cm en toile polyester, avec enrouleur aluminium. Impression grand format (résolution 50 DPI, adaptée à une vue à distance).',
   category: 'Affichage', model: 'rollup', views: ['face'], active: true,
   materials: ['polyester'], defaultMaterial: 'polyester', methods: SUBLIMATION_ONLY,
-  zones: single(850, 2130, 'Toile'), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(4900, false, 4),
+  zones: single(850, 2130, 'Toile'), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(4650, false),
   printDpi: 50,
 };
 export const MUG: ProductDef = {
   id: 'mug', name: 'Mug', description: 'Mug blanc en céramique, 330 ml, pour sublimation. Le motif fait le tour du mug.',
   category: 'Accessoires', model: 'mug', views: ['face'], active: true,
   materials: ['ceramic'], defaultMaterial: 'ceramic', methods: SUBLIMATION_ONLY,
-  zones: single(226, 94, 'Tour du mug', true), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(790, false),
+  zones: single(226, 94, 'Tour du mug', true), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(750, false),
 };
 const drink = (id: string, name: string, description: string, w: number, h: number, label: string, price: number, mat: MaterialId): ProductDef => ({
   id, name, description, category: 'Accessoires', model: id, views: ['face'], active: true,
   materials: [mat], defaultMaterial: mat, methods: SUBLIMATION_ONLY, zones: single(w, h, label, true), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(price, false),
 });
-export const TUMBLER = drink('tumbler', 'Tumbler 40 oz', 'Grand tumbler blanc isotherme de 1,2 L avec poignée, couvercle et paille. Le motif fait le tour du tumbler.', 250, 190, 'Tour du tumbler', 1990, 'aluminium');
-export const MUG_VOYAGE = drink('mug-voyage', 'Mug de voyage', 'Mug de voyage blanc en inox, 400 ml, avec poignée et couvercle. Le motif fait le tour du mug.', 235, 115, 'Tour du mug', 1290, 'aluminium');
-export const BOUTEILLE = drink('bouteille', 'Bouteille isotherme', 'Bouteille isotherme blanche en inox, 750 ml, bouchon vissé. Le motif fait le tour de la bouteille.', 200, 210, 'Tour de la bouteille', 1590, 'aluminium');
-export const THERMOS = drink('thermos', 'Thermos', 'Thermos blanc en inox, 500 ml, garde le chaud et le froid. Le motif fait le tour du thermos.', 190, 170, 'Tour du thermos', 1490, 'aluminium');
+export const TUMBLER = drink('tumbler', 'Tumbler 40 oz', 'Grand tumbler blanc isotherme de 1,2 L avec poignée, couvercle et paille. Le motif fait le tour du tumbler.', 250, 190, 'Tour du tumbler', 1890, 'aluminium');
+export const MUG_VOYAGE = drink('mug-voyage', 'Mug de voyage', 'Mug de voyage blanc en inox, 400 ml, avec poignée et couvercle. Le motif fait le tour du mug.', 235, 115, 'Tour du mug', 1225, 'aluminium');
+export const BOUTEILLE = drink('bouteille', 'Bouteille isotherme', 'Bouteille isotherme blanche en inox, 750 ml, bouchon vissé. Le motif fait le tour de la bouteille.', 200, 210, 'Tour de la bouteille', 1510, 'aluminium');
+export const THERMOS = drink('thermos', 'Thermos', 'Thermos blanc en inox, 500 ml, garde le chaud et le froid. Le motif fait le tour du thermos.', 190, 170, 'Tour du thermos', 1415, 'aluminium');
 export const TOILE: ProductDef = {
   id: 'toile', name: 'Toile', description: 'Toile blanche sur châssis en bois, 40 × 50 cm, prête à accrocher. Impression sur toute la face.',
   category: 'Affichage', model: 'toile', views: ['face'], active: true,
   materials: ['polyester'], defaultMaterial: 'polyester', methods: SUBLIMATION_ONLY,
-  zones: single(400, 500, 'Face de la toile'), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(1490, false),
+  zones: single(400, 500, 'Face de la toile'), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(1415, false),
 };
 export const BAG: ProductDef = {
   id: 'sac', name: 'Sac cabas', description: 'Sac cabas blanc à anses en cordon. Impression sur toute la face visible.',
   category: 'Accessoires', model: 'sac', views: ['face'], active: true,
   materials: ['polyester'], defaultMaterial: 'polyester', methods: SUBLIMATION_ONLY,
-  zones: single(300, 340, 'Face du sac'), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(990, false),
+  zones: single(300, 340, 'Face du sac'), colors: WHITE_ONLY, sizes: [], pricing: pricingOf(460, false),
 };
 
-export const CATALOG_REV = 9;
+export const CATALOG_REV = 10;
 export const PRODUCTS: Record<string, ProductDef> = {
   tshirt: TSHIRT, sweat: SWEATSHIRT, hoodie: HOODIE, polo: POLO, 'polo-femme': POLO_FEMME, chemise: CHEMISE, short: SHORT, body: BODY, maillot: MAILLOT,
   legging: LEGGING, 'pantalon-evase': PANTALON_EVASE, 'tshirt-femme': TSHIRT_FEMME, 'tshirt-homme': TSHIRT_HOMME,
