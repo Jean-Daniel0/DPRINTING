@@ -8,7 +8,7 @@ import {
 } from '@dprinting/core';
 import type { AppConfig } from './config';
 import {
-  adminGuard, clearCustomerCookie, clearSessionCookie, customerGuard, customerIdOf, rateLimit, setCustomerCookie, setSessionCookie,
+  adminGuard, clearAllSessionCookies, clearSessionCookie, customerGuard, customerIdOf, isAdminRequest, rateLimit, setCustomerCookie, setSessionCookie,
   signCustomerSession, signSession, verifyPassword,
 } from './auth';
 import { getCustomer, listCustomerOrders, loginCustomer, registerCustomer } from './customers';
@@ -196,8 +196,12 @@ export function buildApp({ config, sql, storage }: Deps): Express {
   const customerAuth = customerGuard(config.sessionSecret);
 
   // ---------- comptes clients ----------
+  const isAdminEmail = (email: string): boolean => email.trim().toLowerCase() === config.adminEmail;
+
   app.post('/api/account/register', authLimiter, csrf, async (req, res) => {
     const body = accountRegisterSchema.parse(req.body);
+    // L'e-mail de l'administrateur est réservé : personne ne peut l'inscrire comme client avant lui.
+    if (isAdminEmail(body.email)) throw new HttpError(409, 'EMAIL_TAKEN', 'Un compte existe déjà avec cet e-mail. Connectez-vous.');
     const customer = await registerCustomer(sql, body);
     setCustomerCookie(res, signCustomerSession(config.sessionSecret, customer.id), secureCookie);
     res.status(201).json({ customer });
@@ -205,13 +209,23 @@ export function buildApp({ config, sql, storage }: Deps): Express {
 
   app.post('/api/account/login', authLimiter, csrf, async (req, res) => {
     const body = accountLoginSchema.parse(req.body);
+    // Une seule page de connexion : l'e-mail de l'administrateur ouvre la session d'administration (mot de passe vérifié sur ADMIN_PASSWORD_HASH).
+    if (isAdminEmail(body.email)) {
+      if (!verifyPassword(body.password, config.adminPasswordHash)) {
+        await new Promise(r => setTimeout(r, 250));
+        throw new HttpError(401, 'INVALID_CREDENTIALS', 'E-mail ou mot de passe incorrect.');
+      }
+      setSessionCookie(res, signSession(config.sessionSecret, config.adminEmail), secureCookie);
+      res.json({ admin: true, email: config.adminEmail });
+      return;
+    }
     const customer = await loginCustomer(sql, body.email, body.password);
     setCustomerCookie(res, signCustomerSession(config.sessionSecret, customer.id), secureCookie);
     res.json({ customer });
   });
 
   app.post('/api/account/logout', csrf, (_req, res) => {
-    clearCustomerCookie(res, secureCookie);
+    clearAllSessionCookies(res, secureCookie);
     res.json({ ok: true });
   });
 
@@ -220,7 +234,7 @@ export function buildApp({ config, sql, storage }: Deps): Express {
     const id = customerIdOf(req, config.sessionSecret);
     const customer = id ? await getCustomer(sql, id) : null;
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ customer });
+    res.json({ customer, admin: isAdminRequest(req, config.sessionSecret) });
   });
 
   app.get('/api/account/orders', customerAuth, async (req, res) => {

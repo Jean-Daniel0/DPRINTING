@@ -54,9 +54,9 @@ export type AdminOrderDetail = OrderRecord & { productionUrls: Record<string, st
 
 export const api = {
   account: {
-    me: () => request<{ customer: Customer | null }>('/api/account/me'),
+    me: () => request<{ customer: Customer | null; admin: boolean }>('/api/account/me'),
     register: (input: { name: string; email: string; password: string }) => request<{ customer: Customer }>('/api/account/register', json(input)),
-    login: (input: { email: string; password: string }) => request<{ customer: Customer }>('/api/account/login', json(input)),
+    login: (input: { email: string; password: string }) => request<{ customer?: Customer; admin?: boolean }>('/api/account/login', json(input)),
     logout: () => request<{ ok: boolean }>('/api/account/logout', { method: 'POST' }),
     orders: () => request<{ orders: CustomerOrderSummary[] }>('/api/account/orders'),
   },

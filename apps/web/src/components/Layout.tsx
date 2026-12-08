@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Menu, X, ArrowUpRight, PackageCheck, LayoutDashboard, Palette, PackageSearch, Shirt, LogIn, Download } from 'lucide-react';
+import { Menu, X, ArrowUpRight, PackageCheck, LayoutDashboard, Palette, PackageSearch, Shirt, LogIn, Download, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { Link, useLocation } from '../lib/router';
 import { readDraft } from '../lib/draft';
@@ -81,7 +81,18 @@ export function Header() {
             </Link>
           )}
           {auth.ready ? (
-            auth.customer ? (
+            auth.admin ? (
+              <Link
+                to="/admin"
+                className={cn(
+                  'hidden items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition sm:inline-flex',
+                  location.path.startsWith('/admin') ? 'border-ink-950 bg-ink-950 text-paper' : 'border-ink-200 bg-white text-ink-800 hover:border-ink-400',
+                )}
+                aria-label="Administration"
+              >
+                <ShieldCheck size={15} /> <span>Administration</span>
+              </Link>
+            ) : auth.customer ? (
               <Link
                 to="/compte"
                 className={cn(
@@ -116,8 +127,8 @@ export function Header() {
               <item.icon size={18} /> {item.label}
             </Link>
           ))}
-          <Link to={auth.customer ? '/compte' : '/connexion'} className={cn('flex items-center gap-3 rounded-xl px-3 py-3 text-base font-semibold', location.path.startsWith('/compte') ? 'bg-ink-950 text-paper' : 'text-ink-800 hover:bg-ink-100')}>
-            {auth.customer ? <><LayoutDashboard size={18} /> Tableau de bord{firstName ? ` (${firstName})` : ''}</> : <><LogIn size={18} /> Connexion / Inscription</>}
+          <Link to={auth.admin ? '/admin' : auth.customer ? '/compte' : '/connexion'} className={cn('flex items-center gap-3 rounded-xl px-3 py-3 text-base font-semibold', location.path.startsWith(auth.admin ? '/admin' : '/compte') ? 'bg-ink-950 text-paper' : 'text-ink-800 hover:bg-ink-100')}>
+            {auth.admin ? <><ShieldCheck size={18} /> Administration</> : auth.customer ? <><LayoutDashboard size={18} /> Tableau de bord{firstName ? ` (${firstName})` : ''}</> : <><LogIn size={18} /> Connexion / Inscription</>}
           </Link>
           <InstallButton className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-base font-semibold text-ink-800 hover:bg-ink-100" />
           <Link to="/studio" className="mt-3 flex min-h-12 items-center justify-center rounded-full bg-ink-950 px-4 text-sm font-bold uppercase tracking-wider text-paper">

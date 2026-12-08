@@ -287,14 +287,48 @@ try {
   });
 
   await t('comptes : une session admin ne vaut pas session client, et inversement', async () => {
-    const adminLogin = await call('/api/admin/login', { method: 'POST', body: { email: 'admin@dprinting.local', password: 'dprinting-dev' } });
+    const adminLogin = await call('/api/admin/login', { method: 'POST', body: { email: 'admin@test.local', password: adminPassword } });
+    assert.equal(adminLogin.status, 200);
     const adminCookie = cookieOf(adminLogin).replace('dp_admin=', 'dp_customer=');
+    assert.ok(adminCookie.startsWith('dp_customer=') && adminCookie.length > 20, 'vrai jeton admin réutilisé comme faux jeton client');
     assert.equal((await call('/api/account/me', { cookie: adminCookie })).json.customer, null);
     assert.equal((await call('/api/account/orders', { cookie: adminCookie })).status, 401);
     const login = await call('/api/account/login', { method: 'POST', csrf: true, body: { email: 'marie.joseph@example.com', password: 'sublimation-2026' } });
     const asAdmin = cookieOf(login).replace('dp_customer=', 'dp_admin=');
     assert.equal((await call('/api/admin/orders', { cookie: asAdmin })).status, 401);
     customerCookie = cookieOf(login);
+  });
+
+  await t('connexion unique : l’e-mail administrateur ouvre la session d’administration', async () => {
+    const wrong = await call('/api/account/login', { method: 'POST', csrf: true, body: { email: 'admin@test.local', password: 'mauvais' } });
+    assert.equal(wrong.status, 401);
+    const nobody = await call('/api/account/login', { method: 'POST', csrf: true, body: { email: 'inconnu@example.com', password: 'mauvais' } });
+    assert.equal(wrong.json.error.message, nobody.json.error.message, 'même message : on ne révèle pas quel e-mail est administrateur');
+    assert.ok(!(wrong.headers.get('set-cookie') ?? '').includes('dp_admin=ey'), 'aucune session après un échec');
+
+    const ok = await call('/api/account/login', { method: 'POST', csrf: true, body: { email: ' ADMIN@test.local ', password: adminPassword } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    assert.equal(ok.json.admin, true);
+    assert.equal(ok.json.customer, undefined, 'pas de compte client pour l’administrateur');
+    const adminCookie = cookieOf(ok);
+    assert.ok(adminCookie.startsWith('dp_admin='));
+    assert.ok((ok.headers.get('set-cookie') ?? '').includes('HttpOnly'));
+
+    assert.equal((await call('/api/admin/session', { cookie: adminCookie })).status, 200, 'la session ouvre bien l’administration');
+    const me = await call('/api/account/me', { cookie: adminCookie });
+    assert.equal(me.json.admin, true);
+    assert.equal(me.json.customer, null);
+    assert.equal((await call('/api/account/me')).json.admin, false);
+
+    // l'e-mail administrateur est réservé : on ne peut pas le « s'inscrire » comme client
+    const squat = await call('/api/account/register', { method: 'POST', csrf: true, body: { name: 'Intrus', email: 'Admin@Test.local', password: 'un-mot-de-passe-solide' } });
+    assert.equal(squat.status, 409);
+    assert.equal(squat.json.error.code, 'EMAIL_TAKEN');
+
+    // une seule déconnexion efface les deux sessions
+    const out = await call('/api/account/logout', { method: 'POST', csrf: true, cookie: adminCookie });
+    const cleared = out.headers.getSetCookie().join(' | ');
+    assert.ok(cleared.includes('dp_admin=;') && cleared.includes('dp_customer=;'), cleared);
   });
 
   await t('commande : refusée sans compte connecté', async () => {

@@ -11,7 +11,7 @@ type Errors = Partial<Record<'name' | 'email' | 'password', string>>;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** Connexion et inscription (e-mail + mot de passe). Appelle onSuccess quand le client est connecté. */
-export function AuthForm({ initialMode = 'login', onSuccess, className }: { initialMode?: Mode; onSuccess: (customer: Customer) => void; className?: string }) {
+export function AuthForm({ initialMode = 'login', onSuccess, onAdmin, className }: { initialMode?: Mode; onSuccess: (customer: Customer) => void; onAdmin?: () => void; className?: string }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -38,10 +38,18 @@ export function AuthForm({ initialMode = 'login', onSuccess, className }: { init
     if (Object.keys(found).length) return;
     setBusy(true);
     try {
-      const customer = mode === 'register'
-        ? await registerCustomer(name.trim(), email.trim(), password)
-        : await loginCustomer(email.trim(), password);
-      onSuccess(customer);
+      if (mode === 'register') {
+        onSuccess(await registerCustomer(name.trim(), email.trim(), password));
+      } else {
+        const result = await loginCustomer(email.trim(), password);
+        if (result.admin) {
+          // Compte administrateur : on ouvre l'administration. Là où seul un client peut continuer (commande), on l'explique.
+          if (onAdmin) onAdmin();
+          else setFormError('Ce compte est celui de l’administration. Pour commander, créez un compte client avec une autre adresse e-mail.');
+        } else {
+          onSuccess(result.customer);
+        }
+      }
     } catch (err) {
       if (err instanceof ApiError && err.code === 'EMAIL_TAKEN') setMode('login');
       setFormError(err instanceof Error ? err.message : 'La connexion a échoué. Réessayez.');

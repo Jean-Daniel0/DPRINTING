@@ -153,3 +153,14 @@ export function customerGuard(secret: string): AdminGuard {
     next();
   };
 }
+
+/** Efface les deux sessions (client et administrateur) : une seule déconnexion pour tout le site. */
+export function clearAllSessionCookies(res: Response, secure: boolean): void {
+  const flags = `HttpOnly; Path=/; SameSite=Lax; Max-Age=0${secure ? '; Secure' : ''}`;
+  res.setHeader('Set-Cookie', [`${CUSTOMER_COOKIE}=; ${flags}`, `${ADMIN_COOKIE}=; ${flags}`]);
+}
+
+/** L'administrateur est-il connecté ? (cookie de session admin valide) */
+export function isAdminRequest(req: Request, secret: string): boolean {
+  return readSession(secret, parseCookies(req.headers.cookie)[ADMIN_COOKIE]) !== null;
+}

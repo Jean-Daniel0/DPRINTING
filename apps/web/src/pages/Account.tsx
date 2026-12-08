@@ -23,7 +23,13 @@ export function Login({ next, mode }: { next: string | null; mode: string | null
   const auth = useAuth();
   const target = safeNext(next);
 
-  useEffect(() => { if (auth.ready && auth.customer) navigate(target, { replace: true }); }, [auth.ready, auth.customer, target]);
+  // L'administrateur arrive sur l'administration (ou sur la page d'administration demandée), le client sur la page demandée.
+  const adminTarget = target.startsWith('/admin') ? target : '/admin';
+  useEffect(() => {
+    if (!auth.ready) return;
+    if (auth.admin) navigate(adminTarget, { replace: true });
+    else if (auth.customer) navigate(target, { replace: true });
+  }, [auth.ready, auth.customer, auth.admin, target, adminTarget]);
 
   if (!auth.ready) return <Container className="py-24"><Spinner label="Chargement…" /></Container>;
 
@@ -36,7 +42,7 @@ export function Login({ next, mode }: { next: string | null; mode: string | null
           <p className="mt-3 text-sm leading-relaxed text-ink-500">Un compte est nécessaire pour passer commande. Vous retrouverez ensuite toutes vos commandes au même endroit.</p>
         </div>
         <div className="rounded-3xl border border-ink-200 bg-white p-5 shadow-soft sm:p-7">
-          <AuthForm initialMode={mode === 'register' ? 'register' : 'login'} onSuccess={() => navigate(target, { replace: true })} />
+          <AuthForm initialMode={mode === 'register' ? 'register' : 'login'} onSuccess={() => navigate(target, { replace: true })} onAdmin={() => navigate(adminTarget, { replace: true })} />
         </div>
         <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11px] text-ink-400">
           <ShieldCheck size={13} /> Mot de passe chiffré, jamais affiché ni transmis en clair.

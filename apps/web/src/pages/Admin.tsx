@@ -9,6 +9,8 @@ import {
   type OrderStatus, type ProductDef,
 } from '@dprinting/core';
 import { api, type AdminOrderDetail, type AdminOrderSummary } from '../lib/api';
+import { logoutCustomer } from '../lib/auth';
+import { navigate } from '../lib/router';
 import { useTitle } from '../lib/useTitle';
 import { Container } from '../components/Layout';
 import { Badge, Button, Field, Input, Modal, Notice, Spinner, Textarea, cn } from '../components/ui';
@@ -21,49 +23,6 @@ const STATUS_TONE: Record<OrderStatus, 'neutral' | 'gold' | 'mint' | 'danger' | 
 function formatDate(value: string): string {
   try { return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value)); }
   catch { return value; }
-}
-
-function Login({ onDone }: { onDone: (email: string) => void }) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await api.admin.login(email, password);
-      onDone(res.email);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Connexion impossible.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Container className="py-14 sm:py-20">
-      <div className="mx-auto max-w-md rounded-3xl border border-ink-200 bg-white p-6 shadow-soft sm:p-8">
-        <span className="grid h-11 w-11 place-items-center rounded-xl bg-ink-950 text-gold"><ShieldCheck size={22} /></span>
-        <h1 className="mt-4 font-display text-2xl uppercase tracking-tight">Administration</h1>
-        <p className="mt-1 text-sm text-ink-500">Accès réservé à l’atelier. Session signée, cookie HttpOnly.</p>
-        <form className="mt-5 space-y-3" onSubmit={e => { e.preventDefault(); void submit(); }}>
-          <Field label="E-mail" htmlFor="admin-email">
-            <Input id="admin-email" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required />
-          </Field>
-          <Field label="Mot de passe" htmlFor="admin-password">
-            <Input id="admin-password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />
-          </Field>
-          {error ? <Notice tone="danger">{error}</Notice> : null}
-          <Button block type="submit" disabled={busy}>{busy ? <Loader2 size={16} className="animate-spin" /> : null} Se connecter</Button>
-        </form>
-        <p className="mt-4 text-[10px] leading-relaxed text-ink-400">
-          En développement : admin@dprinting.local / dprinting-dev. En production, le mot de passe est défini par ADMIN_PASSWORD_HASH.
-        </p>
-      </div>
-    </Container>
-  );
 }
 
 function OrderDetail({ id, onClose, onStatus }: { id: string; onClose: () => void; onStatus: (status: OrderStatus) => Promise<void> }) {
@@ -264,6 +223,8 @@ export function Admin() {
   }, []);
 
   useEffect(() => { if (email) void refresh(); }, [email, refresh]);
+  // Pas de formulaire propre : l'administration s'ouvre depuis la page de connexion unique (e-mail administrateur + mot de passe).
+  useEffect(() => { if (!checking && !email) navigate('/connexion?retour=/admin', { replace: true }); }, [checking, email]);
 
   const filtered = useMemo(
     () => statusFilter === 'all' ? orders : orders.filter(order => order.status === statusFilter),
@@ -271,7 +232,7 @@ export function Admin() {
   );
 
   if (checking) return <Container className="py-24"><Spinner label="Vérification de la session…" /></Container>;
-  if (!email) return <Login onDone={setEmail} />;
+  if (!email) return <Container className="py-24"><Spinner label="Ouverture de la connexion…" /></Container>;
 
   const setStatus = async (id: string, status: OrderStatus) => {
     await api.admin.setStatus(id, status);
@@ -292,11 +253,12 @@ export function Admin() {
   };
 
   const logout = async () => {
-    try { await api.admin.logout(); } catch { /* session déjà fermée */ }
+    try { await logoutCustomer(); } catch { /* session déjà fermée */ }
     setEmail(null);
     setOrders([]);
     setProducts([]);
     setStats(null);
+    navigate('/', { replace: true });
   };
 
   return (
@@ -305,7 +267,7 @@ export function Admin() {
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-cobalt">Atelier</p>
           <h1 className="mt-1 font-display text-3xl uppercase leading-none tracking-tight sm:text-4xl">Administration</h1>
-          <p className="mt-2 text-sm text-ink-500">Connecté en tant que {email}. Les mutations exigent l’en-tête CSRF et une session signée.</p>
+          <p className="mt-2 text-sm text-ink-500">Connecté en tant que {email}.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" onClick={() => void refresh()} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Actualiser</Button>
