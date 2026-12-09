@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 import type { Sql } from './db';
+import { assetUrl, type AssetRow } from './assets';
+import type { Storage } from './storage';
 import { HttpError } from './errors';
 import { hashPassword, verifyPassword } from './auth';
 
@@ -73,5 +75,38 @@ export async function listCustomerOrders(sql: Sql, customerId: string): Promise<
     currency: 'HTG',
     quantity: r.items.reduce((s, i) => s + i.quantity, 0),
     products: [...new Set(r.items.map(i => i.productName))].join(', '),
+  }));
+}
+
+export type CustomerDesign = {
+  id: string; productId: string; productName: string; createdAt: string;
+  orderNumber: number; orderId: string; orderStatus: string; previewUrl: string | null;
+};
+
+/** Designs déjà commandés par ce client (les brouillons du studio ne sont pas listés). */
+export async function listCustomerDesigns(sql: Sql, storage: Storage, customerId: string): Promise<CustomerDesign[]> {
+  const { rows } = await sql.query<{ id: string; product_id: string; name: string | null; created_at: string | Date; order_id: string; number: string | number; status: string }>(
+    `select distinct on (d.id) d.id, d.product_id, it->>'productName' as name, o.created_at, o.id as order_id, o.number, o.status
+       from orders o
+       cross join lateral jsonb_array_elements(o.items) it
+       join designs d on d.id::text = it->>'designId'
+      where o.customer_id = $1
+      order by d.id, o.created_at desc`, [customerId],
+  );
+  rows.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  const top = rows.slice(0, 60);
+  const previews = top.length
+    ? (await sql.query<AssetRow>(
+      `select distinct on (design_id) * from assets where kind = 'preview' and design_id = any($1::uuid[]) order by design_id, (meta->>'view' = 'face') desc, created_at desc`, [top.map(r => r.id)],
+    )).rows
+    : [];
+  const byDesign = new Map(previews.map(p => [p.design_id, p]));
+  return Promise.all(top.map(async r => {
+    const preview = byDesign.get(r.id);
+    return {
+      id: r.id, productId: r.product_id, productName: r.name ?? r.product_id,
+      createdAt: new Date(r.created_at).toISOString(), orderId: r.order_id, orderNumber: Number(r.number), orderStatus: r.status,
+      previewUrl: preview ? await assetUrl(storage, preview, 3600) : null,
+    };
   }));
 }

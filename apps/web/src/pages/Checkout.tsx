@@ -10,6 +10,7 @@ import {
 import { ApiError, api } from '../lib/api';
 import { sessionExpired, useAuth } from '../lib/auth';
 import { AuthForm } from '../components/AuthForm';
+import { clearAutosave } from '../lib/autosave';
 import { clearDraft, readDraft, rememberOrder, type OrderDraft } from '../lib/draft';
 import { navigate, Link } from '../lib/router';
 import { useTitle } from '../lib/useTitle';
@@ -178,6 +179,7 @@ export function Checkout() {
       };
       const result = await api.placeOrder(payload);
       rememberOrder({ id: result.order.id, number: result.order.number, token: result.accessToken, createdAt: result.order.createdAt });
+      clearAutosave(draft.productId); // le design est commandé : le studio repart d'une page vierge
       clearDraft();
       navigate(`/suivi/${result.order.id}?access=${encodeURIComponent(result.accessToken)}`);
     } catch (err) {

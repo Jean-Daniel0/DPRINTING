@@ -7,7 +7,7 @@ import { Studio } from './pages/Studio';
 import { Checkout } from './pages/Checkout';
 import { Track } from './pages/Track';
 import { Admin } from './pages/Admin';
-import { Account, Login } from './pages/Account';
+import { Account, Login, MyDesigns } from './pages/Account';
 import { loadAuth } from './lib/auth';
 import { StudioPicker } from './pages/StudioPicker';
 import { VendorPublish } from './pages/VendorPublish';
@@ -35,6 +35,7 @@ function Router() {
   if (path === '/connexion') return <Login next={location.search.get('retour')} mode={location.search.get('mode')} />;
   if (path === '/inscription') return <Redirect to="/connexion?mode=register" />;
   if (path === '/compte') return <Account />;
+  if (path === '/mes-designs') return <MyDesigns />;
   if (path === '/admin') return <Admin />;
   if (path === '/vendeur') return <Vendor />;
   if (path === '/vendeur/publier') return <VendorPublish />;

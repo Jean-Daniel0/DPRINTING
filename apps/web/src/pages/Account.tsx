@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, LogOut, PackageSearch, Palette, ShieldCheck, Store } from 'lucide-react';
+import { ArrowRight, Images, LogOut, PackageSearch, Palette, ShieldCheck, Store } from 'lucide-react';
 import { ORDER_STATUS_LABELS, formatMoney, type OrderStatus } from '@dprinting/core';
-import { api, type CustomerOrderSummary } from '../lib/api';
+import { api, type CustomerDesignSummary, type CustomerOrderSummary } from '../lib/api';
 import { logoutCustomer, safeNext, useAuth } from '../lib/auth';
 import { Link, navigate } from '../lib/router';
 import { useTitle } from '../lib/useTitle';
@@ -87,11 +87,16 @@ export function Account() {
         </Button>
       </div>
 
-      <div className="mt-8 grid gap-3 sm:grid-cols-3">
+      <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Link to="/studio" className="group rounded-3xl border border-ink-200 bg-white p-5 transition hover:border-ink-400">
           <Palette size={20} className="text-cobalt" />
           <p className="mt-3 text-sm font-bold">Créer un design</p>
           <p className="mt-1 text-xs text-ink-500">Ouvrir le studio et personnaliser un produit.</p>
+        </Link>
+        <Link to="/mes-designs" className="group rounded-3xl border border-ink-200 bg-white p-5 transition hover:border-ink-400">
+          <Images size={20} className="text-cobalt" />
+          <p className="mt-3 text-sm font-bold">Mes designs</p>
+          <p className="mt-1 text-xs text-ink-500">Retrouver vos créations déjà commandées et les refaire.</p>
         </Link>
         <Link to="/suivi" className="group rounded-3xl border border-ink-200 bg-white p-5 transition hover:border-ink-400">
           <PackageSearch size={20} className="text-cobalt" />
@@ -138,6 +143,61 @@ export function Account() {
           ) : null}
         </div>
       </section>
+    </Container>
+  );
+}
+
+/** Page /mes-designs : les créations déjà commandées, à reprendre en un geste. */
+export function MyDesigns() {
+  useTitle('Mes designs');
+  const auth = useAuth();
+  const [designs, setDesigns] = useState<CustomerDesignSummary[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => { if (auth.ready && !auth.customer) navigate('/connexion?retour=/mes-designs', { replace: true }); }, [auth.ready, auth.customer]);
+  useEffect(() => {
+    if (!auth.customer) return;
+    let alive = true;
+    api.account.designs()
+      .then(res => { if (alive) setDesigns(res.designs); })
+      .catch((err: Error) => { if (alive) setError(err.message); });
+    return () => { alive = false; };
+  }, [auth.customer]);
+
+  if (!auth.ready || !auth.customer) return <Container className="py-24"><Spinner label="Chargement…" /></Container>;
+  return (
+    <Container className="py-8 sm:py-12">
+      <Link to="/compte" className="text-xs font-semibold text-ink-400 hover:text-ink-950">← Mon compte</Link>
+      <h1 className="mt-2 font-display text-3xl uppercase leading-none tracking-tight sm:text-4xl">Mes designs</h1>
+      <p className="mt-2 text-sm text-ink-500">Vos créations déjà commandées. « Reprendre » ouvre une copie dans le studio : l’original ne change pas.</p>
+      <div className="mt-6">
+        {error ? <Notice tone="danger">{error}</Notice> : null}
+        {!error && designs === null ? <Spinner label="Chargement de vos designs…" /> : null}
+        {designs && designs.length === 0 ? (
+          <EmptyState title="Aucun design commandé pour le moment" action={<Link to="/studio"><Button>Ouvrir le studio <ArrowRight size={16} /></Button></Link>}>
+            Dès votre première commande, votre création apparaîtra ici.
+          </EmptyState>
+        ) : null}
+        {designs && designs.length ? (
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {designs.map(d => (
+              <li key={d.id} className="overflow-hidden rounded-3xl border border-ink-200 bg-white">
+                <div className="aspect-[4/5] bg-paper-deep">
+                  {d.previewUrl ? <img src={d.previewUrl} alt={`Aperçu : ${d.productName}`} loading="lazy" className="h-full w-full object-cover" /> : null}
+                </div>
+                <div className="p-3">
+                  <p className="truncate text-sm font-semibold">{d.productName}</p>
+                  <p className="mt-0.5 text-[11px] text-ink-500">Commande n° {d.orderNumber} · {formatDate(d.createdAt)}</p>
+                  <div className="mt-2 flex gap-2">
+                    <Link to={`/studio/${d.productId}?design=${d.id}`} className="grid min-h-9 flex-1 place-items-center rounded-xl bg-ink-950 px-2 text-xs font-bold text-paper">Reprendre</Link>
+                    <Link to={`/suivi/${d.orderId}`} className="grid min-h-9 place-items-center rounded-xl border border-ink-200 px-2 text-xs font-semibold text-ink-700">Suivi</Link>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
     </Container>
   );
 }

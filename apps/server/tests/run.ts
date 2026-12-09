@@ -394,6 +394,10 @@ try {
     assert.ok(mine.json.orders.some((o: Json) => o.id === orderId), 'la commande est dans le compte');
     assert.equal(mine.json.orders[0].currency, 'HTG');
     assert.equal((await call('/api/account/orders')).status, 401);
+    const mineDesigns = await call('/api/account/designs', { cookie: customerCookie });
+    assert.equal(mineDesigns.status, 200);
+    assert.ok(mineDesigns.json.designs.length >= 1 && mineDesigns.json.designs[0].orderId === orderId, 'le design commandé est dans Mes designs');
+    assert.equal((await call('/api/account/designs')).status, 401);
 
     const owner = await call(`/api/orders/${orderId}`, { cookie: customerCookie });
     assert.equal(owner.status, 200, 'le propriétaire n’a pas besoin du jeton');
@@ -404,6 +408,7 @@ try {
     const otherCookie = cookieOf(other);
     assert.equal((await call(`/api/orders/${orderId}`, { cookie: otherCookie })).status, 404, 'un autre client ne voit pas la commande');
     assert.equal((await call('/api/account/orders', { cookie: otherCookie })).json.orders.length, 0);
+    assert.equal((await call('/api/account/designs', { cookie: otherCookie })).json.designs.length, 0);
   });
 
   await t('admin : authentification, sessions et CSRF', async () => {

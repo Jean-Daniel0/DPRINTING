@@ -38,6 +38,11 @@ async function request<T>(path: string, init: RequestInit & { admin?: boolean } 
 }
 
 export type Customer = { id: string; email: string; name: string; createdAt: string };
+export type CustomerDesignSummary = {
+  id: string; productId: string; productName: string; createdAt: string;
+  orderNumber: number; orderId: string; orderStatus: OrderStatus; previewUrl: string | null;
+};
+
 export type CustomerOrderSummary = {
   id: string; number: number; status: OrderStatus; createdAt: string;
   totalCents: number; currency: 'HTG'; quantity: number; products: string;
@@ -59,6 +64,7 @@ export const api = {
     login: (input: { email: string; password: string }) => request<{ customer?: Customer; admin?: boolean }>('/api/account/login', json(input)),
     logout: () => request<{ ok: boolean }>('/api/account/logout', { method: 'POST' }),
     orders: () => request<{ orders: CustomerOrderSummary[] }>('/api/account/orders'),
+    designs: () => request<{ designs: CustomerDesignSummary[] }>('/api/account/designs'),
   },
   health: () => request<{ ok: boolean; db: string; storage: string }>('/api/health'),
   catalog: () => request<{ products: ProductDef[] }>('/api/catalog'),

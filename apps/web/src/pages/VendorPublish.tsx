@@ -3,6 +3,7 @@ import { formatMoney, type ProductDef } from '@dprinting/core';
 import { api } from '../lib/api';
 import { DELIVERY_OPTIONS, textsFor } from '../lib/listingTexts';
 import { readDraft } from '../lib/draft';
+import { clearAutosave } from '../lib/autosave';
 import { Link, navigate } from '../lib/router';
 import { useTitle } from '../lib/useTitle';
 import { Container } from '../components/Layout';
@@ -85,6 +86,7 @@ export function VendorPublish() {
         previews: { face: draft.previews.face?.assetId, ...(draft.previews.back ? { back: draft.previews.back.assetId } : {}) },
         production: draft.production.map(p => ({ zoneId: p.zoneId, assetId: p.assetId })),
       });
+      clearAutosave(draft.productId); // publié : le studio repart d'une page vierge
       setDone({ status: res.listing.status });
     } catch (e) { setError(e instanceof Error ? e.message : 'Publication impossible.'); }
     setBusy(false);

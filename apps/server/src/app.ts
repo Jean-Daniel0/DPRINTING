@@ -11,7 +11,7 @@ import {
   adminGuard, clearAllSessionCookies, clearSessionCookie, customerGuard, customerIdOf, isAdminRequest, rateLimit, setCustomerCookie, setSessionCookie,
   signCustomerSession, signSession, verifyPassword,
 } from './auth';
-import { getCustomer, listCustomerOrders, loginCustomer, registerCustomer } from './customers';
+import { getCustomer, listCustomerDesigns, listCustomerOrders, loginCustomer, registerCustomer } from './customers';
 import { registerVendza } from './vendza';
 import { registerVendorListings } from './vendorListings';
 import { registerPartnerOrders } from './partnerOrders';
@@ -240,6 +240,11 @@ export function buildApp({ config, sql, storage }: Deps): Express {
   app.get('/api/account/orders', customerAuth, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ orders: await listCustomerOrders(sql, (req as Request & { customerId?: string }).customerId!) });
+  });
+
+  app.get('/api/account/designs', customerAuth, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ designs: await listCustomerDesigns(sql, storage, (req as Request & { customerId?: string }).customerId!) });
   });
 
   // ---------- commandes ----------

@@ -142,7 +142,22 @@ export function Studio({ id }: { id: string }) {
         setMethod(firstOrderableMethod(p) ?? p.methods[0] ?? 'dtf');
         setQuantities(defaultSizes(p));
         // Reprise du design enregistré automatiquement (images rechargées depuis le serveur).
-        const saved = loadAutosave(p.id);
+        const reopenId = new URLSearchParams(window.location.search).get('design'); // « Mes designs » : on reprend une copie modifiable
+        const saved = reopenId ? null : loadAutosave(p.id);
+        if (reopenId) {
+          api.design(reopenId)
+            .then(async rec => {
+              if (!alive || rec.productId !== p.id) return;
+              if (Object.keys(rec.assetUrls).length) {
+                setUrls(current => ({ ...current, ...rec.assetUrls }));
+                for (const [assetId, url] of Object.entries(rec.assetUrls)) { registerAsset(assetId, url); await loadImage(assetId, url).catch(() => undefined); }
+              }
+              if (!alive) return;
+              historyRef.current = new History(rec.document);
+              setDoc(rec.document);
+            })
+            .catch(() => undefined);
+        }
         if (saved) {
           api.saveDesign(p.id, saved.document)
             .then(async rec => {
