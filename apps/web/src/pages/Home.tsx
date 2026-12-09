@@ -99,7 +99,7 @@ export function Home() {
       <Container className="hidden py-12 sm:block sm:py-16">
         <div className="grid gap-px overflow-hidden rounded-3xl border border-ink-200 bg-ink-200 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { icon: Ruler, title: 'Dimensions physiques', text: 'Chaque calque est mesuré en millimètres sur le vêtement, pas en pixels.' },
+            { icon: Ruler, title: 'Dimensions physiques', text: 'Chaque élément est mesuré en millimètres sur le vêtement, pas en pixels.' },
             { icon: Layers, title: 'Un seul document', text: 'Éditeur, aperçu et fichier d’impression lisent le même design.' },
             { icon: ShieldCheck, title: 'Prix côté serveur', text: 'Le total est recalculé par l’API : aucun prix client n’est accepté.' },
             { icon: Truck, title: 'Commande suivie', text: 'Un aperçu par vue et un fichier d’impression par zone, archivés avec la commande.' },
@@ -156,7 +156,7 @@ export function Home() {
 
       <section className="border-y border-ink-200 bg-paper-deep/60">
         <Container className="py-14">
-          <SectionTitle eyebrow="Le parcours" title="Du calque au colis, sans boîte noire">
+          <SectionTitle eyebrow="Le parcours" title="Du design au colis, sans boîte noire">
             Trois étapes, un seul document de design. Aucune donnée statique ne simule une fonctionnalité : si un maillon n’est pas prêt, il est signalé.
           </SectionTitle>
           <div className="mt-8 grid gap-5 md:grid-cols-3">

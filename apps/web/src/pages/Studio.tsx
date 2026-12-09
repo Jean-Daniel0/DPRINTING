@@ -16,6 +16,7 @@ import {
 } from '../lib/images';
 import { emptyDocumentFor, firstOrderableMethod, paintZone, renderProductionPng } from '../lib/design';
 import { saveDraft } from '../lib/draft';
+import { QuickBar } from '../studio/QuickBar';
 import { navigate, Link } from '../lib/router';
 import { getAuth, loadAuth } from '../lib/auth';
 import { AuthDialog } from '../components/AuthDialog';
@@ -206,7 +207,7 @@ export function Studio({ id }: { id: string }) {
 
   const reset = useCallback(() => {
     if (!product) return;
-    if (Object.values(doc?.zones ?? {}).some(z => z.layers.length) && !window.confirm('Effacer tous les calques de ce design ?')) return;
+    if (Object.values(doc?.zones ?? {}).some(z => z.layers.length) && !window.confirm('Effacer tous les éléments de ce design ?')) return;
     const initial = emptyDocumentFor(product);
     historyRef.current?.reset(initial);
     setDoc(initial);
@@ -327,6 +328,26 @@ export function Studio({ id }: { id: string }) {
     const layer = constrainToZone({ ...base, ...fit }, zone);
     commit(addLayer(doc, zoneId, layer));
     setSelectedId(layer.id);
+  };
+
+  // Commandes simples du studio (flèches, taille, rotation) : agissent sur l'élément sélectionné.
+  const nudgeSelected = (dx: number, dy: number) => {
+    if (!selectedLayer || selectedLayer.locked) return;
+    patchLayer({ x: selectedLayer.x + dx, y: selectedLayer.y + dy }, `move:${selectedLayer.id}`);
+  };
+  const scaleSelected = (factor: number) => {
+    if (!selectedLayer || selectedLayer.locked) return;
+    const patch: Record<string, unknown> = { width: selectedLayer.width * factor, height: selectedLayer.height * factor };
+    if (selectedLayer.type === 'text') patch.fontSize = selectedLayer.fontSize * factor;
+    patchLayer(patch as Partial<Layer>, `size:${selectedLayer.id}`);
+  };
+  const rotateSelected = (degrees: number) => {
+    if (!selectedLayer || selectedLayer.locked) return;
+    patchLayer({ rotation: (((selectedLayer.rotation + degrees) % 360) + 360) % 360 }, `rotate:${selectedLayer.id}`);
+  };
+  const centerSelected = () => {
+    if (!selectedLayer || !zone) return;
+    patchLayer({ x: zone.widthMm / 2, y: zone.heightMm / 2 });
   };
 
   const addShape = (shape: ShapeKind) => {
@@ -708,14 +729,28 @@ export function Studio({ id }: { id: string }) {
         </div>
       </div>
 
+      <QuickBar
+        empty={(doc.zones[zoneId]?.layers.length ?? 0) === 0}
+        uploading={uploading}
+        hasSelection={Boolean(selectedLayer)}
+        onUpload={file => void uploadImage(file)}
+        onAddText={addText}
+        onNudge={nudgeSelected}
+        onScale={scaleSelected}
+        onRotate={rotateSelected}
+        onCenter={centerSelected}
+        onDuplicate={() => { if (selectedLayer) { const r = duplicateLayer(doc, zoneId, selectedLayer.id); commit(r.doc); if (r.newId) setSelectedId(r.newId); } }}
+        onRemove={() => { if (selectedLayer) { commit(removeLayer(doc, zoneId, selectedLayer.id)); setSelectedId(null); } }}
+      />
+
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex items-center justify-between gap-2 px-3 pt-2">
           <div className="flex gap-1.5 xl:hidden">
-            <button type="button" onClick={() => setLayersOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-[11px] font-semibold"><Layers size={14} /> Calques</button>
+            <button type="button" onClick={() => setLayersOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-[11px] font-semibold"><Layers size={14} /> Tous les éléments</button>
             <button type="button" onClick={() => setInspectorOpen(true)} disabled={!selectedLayer} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-[11px] font-semibold disabled:opacity-40"><SlidersHorizontal size={14} /> Réglages</button>
           </div>
           <p className="hidden text-[10px] font-medium text-ink-400 xl:block">
-            {selectedLayer ? `${selectedLayer.name} · ${Math.round(selectedLayer.width)} × ${Math.round(selectedLayer.height)} mm` : 'Votre design s’affiche directement sur le produit · glissez les calques · poignées pour redimensionner'}
+            {selectedLayer ? `${selectedLayer.name} · ${Math.round(selectedLayer.width)} × ${Math.round(selectedLayer.height)} mm` : 'Votre design s’affiche directement sur le produit · glissez les éléments · poignées pour redimensionner'}
           </p>
         </div>
         <div className="flex min-h-[380px] flex-1 xl:h-[calc(100dvh-260px)] xl:max-h-[820px] xl:min-h-[520px]">
@@ -822,10 +857,10 @@ export function Studio({ id }: { id: string }) {
         </div>
       </div>
 
-      <Modal open={layersOpen} onClose={() => setLayersOpen(false)} title="Calques">
+      <Modal open={layersOpen} onClose={() => setLayersOpen(false)} title="Éléments du design">
         {layersPanel}
       </Modal>
-      <Modal open={inspectorOpen} onClose={() => setInspectorOpen(false)} title="Réglages du calque">
+      <Modal open={inspectorOpen} onClose={() => setInspectorOpen(false)} title="Réglages de l’élément">
         {inspectorPanel}
       </Modal>
 

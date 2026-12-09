@@ -50,7 +50,7 @@ export function LayerPanel(props: ListProps) {
           disabled={props.uploading}
           className="col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-ink-300 bg-white text-xs font-semibold text-ink-700 transition hover:border-ink-950 disabled:opacity-50"
         >
-          <ImagePlus size={17} /> {props.uploading ? 'Envoi…' : 'Image'}
+          <ImagePlus size={17} /> {props.uploading ? 'Envoi…' : 'Ajouter une image'}
         </button>
         <input
           ref={fileRef}
@@ -66,7 +66,7 @@ export function LayerPanel(props: ListProps) {
       </div>
 
       <div className="mt-4 flex items-center justify-between">
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400"><Layers size={13} /> Calques</p>
+        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400"><Layers size={13} /> Éléments</p>
         <span className="text-[10px] text-ink-400">{props.layers.length}</span>
       </div>
 
@@ -87,7 +87,7 @@ export function LayerPanel(props: ListProps) {
                   className="flex min-w-0 flex-1 items-center gap-2 px-1.5 py-1.5 text-left"
                 >
                   <LayerGlyph layer={layer} />
-                  <span className={cn('truncate text-xs font-medium', !layer.visible && 'text-ink-400 line-through')}>{layer.name || 'Calque'}</span>
+                  <span className={cn('truncate text-xs font-medium', !layer.visible && 'text-ink-400 line-through')}>{layer.name || 'Élément'}</span>
                 </button>
                 <IconAction label={layer.visible ? 'Masquer' : 'Afficher'} onClick={() => props.onToggleVisible(layer)}>
                   {layer.visible ? <Eye size={14} /> : <EyeOff size={14} />}
@@ -188,7 +188,7 @@ export function Inspector({ layer, onPatch, onFitText, onMove }: InspectorProps)
       <div className="rounded-2xl border border-dashed border-ink-200 px-4 py-8 text-center">
         <MoveUpRight size={20} className="mx-auto text-ink-300" />
         <p className="mt-2 text-sm font-medium text-ink-700">Aucune sélection</p>
-        <p className="mt-1 text-xs leading-relaxed text-ink-400">Touchez un calque sur la zone imprimable ou dans la liste pour régler sa position, sa taille et son style.</p>
+        <p className="mt-1 text-xs leading-relaxed text-ink-400">Touchez un élément sur la zone imprimable ou dans la liste pour régler sa position, sa taille et son style.</p>
       </div>
     );
   }
