@@ -43,6 +43,9 @@ export function loadImage(id: string, url?: string): Promise<HTMLImageElement | 
   return entry.promise;
 }
 
+/** Force un nouveau rendu des canvas (image ou police arrivée). */
+export const refreshImages = (): void => bump();
+
 export function useImageVersion(): number {
   return useSyncExternalStore(subscribe, () => version, () => version);
 }

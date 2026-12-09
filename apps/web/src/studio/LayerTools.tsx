@@ -5,14 +5,8 @@ import {
 } from 'lucide-react';
 import type { Layer, ShapeKind, TextLayer } from '@dprinting/core';
 import { cn } from '../components/ui';
+import { STUDIO_FONTS, fontWeights, nearestWeight, loadFont } from './fonts';
 
-const FONTS = [
-  { value: 'Inter', label: 'Inter' },
-  { value: 'Archivo Black', label: 'Archivo Black' },
-  { value: 'Bebas Neue', label: 'Bebas Neue' },
-  { value: 'Oswald', label: 'Oswald' },
-  { value: 'Georgia', label: 'Georgia' },
-];
 
 const SWATCHES = ['#11151f', '#ffffff', '#f2c14e', '#2f4bd8', '#c83535', '#1f9d76', '#6a3fa0', '#e8731c', '#9aa0a6', '#d8c7a3'];
 
@@ -286,14 +280,14 @@ function TextInspector({ layer, onPatch, onFitText }: { layer: TextLayer; onPatc
       <div className="grid grid-cols-2 gap-2">
         <label className="block">
           <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-ink-400">Police</span>
-          <select value={layer.fontFamily} onChange={event => onPatch({ fontFamily: event.target.value })} className="w-full rounded-lg border border-ink-200 bg-white px-2 py-2 text-xs">
-            {FONTS.map(font => <option key={font.value} value={font.value}>{font.label}</option>)}
+          <select value={layer.fontFamily} onChange={event => { const family = event.target.value; const weight = nearestWeight(family, layer.fontWeight); void loadFont(family, weight, layer.italic).then(() => onPatch({ fontFamily: family, fontWeight: weight })); }} className="w-full rounded-lg border border-ink-200 bg-white px-2 py-2 text-xs">
+            {STUDIO_FONTS.map(font => <option key={font.value} value={font.value}>{font.label}</option>)}
           </select>
         </label>
         <label className="block">
           <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-ink-400">Graisse</span>
           <select value={layer.fontWeight} onChange={event => onPatch({ fontWeight: Number(event.target.value) })} className="w-full rounded-lg border border-ink-200 bg-white px-2 py-2 text-xs">
-            {[300, 400, 500, 600, 700, 900].map(weight => <option key={weight} value={weight}>{weight}</option>)}
+            {fontWeights(layer.fontFamily).map(weight => <option key={weight} value={weight}>{weight}</option>)}
           </select>
         </label>
         <Num label="Corps (mm)" value={layer.fontSize} min={2} max={400} onChange={value => onPatch({ fontSize: value }, `f:${layer.id}`)} />

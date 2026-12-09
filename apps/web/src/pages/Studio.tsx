@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import {
   History, MATERIAL_LABELS, PRINT_METHODS, PREVIEW_LABELS, PREVIEW_VIEWS, addLayer, constrainToZone,
-  duplicateLayer, findLayer, fitTextLayer, formatMoney, makeImage,
+  duplicateLayer, findLayer, fitTextLayer, type TextLayer, formatMoney, makeImage,
   makeShape, makeText, moveLayer as reorderLayer, printMethodAvailability, printedZones,
   removeLayer, updateLayer, type DesignDocument, type Layer, type MaterialId, type PreviewView,
   type PrintMethodId, type ProductDef, type QuoteResponse, type ShapeKind,
@@ -17,6 +17,8 @@ import {
 import { emptyDocumentFor, firstOrderableMethod, paintZone, renderProductionPng } from '../lib/design';
 import { saveDraft } from '../lib/draft';
 import { QuickBar } from '../studio/QuickBar';
+import { TextEditor } from '../studio/TextEditor';
+import { loadFont, nearestWeight } from '../studio/fonts';
 import { navigate, Link } from '../lib/router';
 import { getAuth, loadAuth } from '../lib/auth';
 import { AuthDialog } from '../components/AuthDialog';
@@ -109,6 +111,7 @@ export function Studio({ id }: { id: string }) {
   useEffect(() => { fetch('/api/vendor/me').then(r => setIsVendor(r.ok)).catch(() => undefined); }, []);
   const [preparing, setPreparing] = useState<{ step: string; progress: number } | null>(null);
   const [layersOpen, setLayersOpen] = useState(false);
+  const [textEditId, setTextEditId] = useState<string | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [mockupVersion, setMockupVersion] = useState(0);
   const [authOpen, setAuthOpen] = useState(false);
@@ -328,6 +331,7 @@ export function Studio({ id }: { id: string }) {
     const layer = constrainToZone({ ...base, ...fit }, zone);
     commit(addLayer(doc, zoneId, layer));
     setSelectedId(layer.id);
+    setTextEditId(layer.id);
   };
 
   // Commandes simples du studio (flèches, taille, rotation) : agissent sur l'élément sélectionné.
@@ -388,6 +392,43 @@ export function Studio({ id }: { id: string }) {
       setUploading(false);
     }
   };
+
+  const editedText = doc && textEditId ? findLayer(doc, zoneId, textEditId) ?? null : null;
+  const editedTextLayer = editedText && editedText.type === 'text' ? editedText : null;
+
+  // Modifie le texte en cours d'édition, en gardant la boîte ajustée au contenu.
+  const patchEditedText = (patch: Partial<TextLayer>, key: string) => {
+    if (!doc || !product || !editedTextLayer) return;
+    const printZone = product.zones.find(z => z.id === zoneId) ?? product.zones[0];
+    let next: TextLayer = { ...editedTextLayer, ...patch };
+    const ctx = probeContext();
+    if (ctx) {
+      const raw = fitTextLayer(ctx, next, true);
+      const fit = { width: raw.width + next.fontSize * 0.3, height: raw.height };
+      next = { ...next, width: fit.width, height: fit.height, x: editedTextLayer.x + (editedTextLayer.width - fit.width) / 2, y: editedTextLayer.y + (editedTextLayer.height - fit.height) / 2 };
+    }
+    commit(updateLayer(doc, zoneId, editedTextLayer.id, constrainToZone(next, printZone)), key);
+  };
+  const changeFont = async (family: string) => {
+    if (!editedTextLayer) return;
+    const weight = nearestWeight(family, editedTextLayer.fontWeight);
+    await loadFont(family, weight, editedTextLayer.italic);
+    patchEditedText({ fontFamily: family, fontWeight: weight }, `font:${editedTextLayer.id}`);
+  };
+  const changeWeight = async (weight: number) => {
+    if (!editedTextLayer) return;
+    await loadFont(editedTextLayer.fontFamily, weight, editedTextLayer.italic);
+    patchEditedText({ fontWeight: weight }, `weight:${editedTextLayer.id}`);
+  };
+
+  // Charge les polices utilisées par le design (design rouvert, police changée) puis redessine.
+  const fontKey = doc ? Object.values(doc.zones).flatMap(z => z.layers).filter(l => l.type === 'text').map(l => { const t = l as TextLayer; return `${t.fontFamily}|${t.fontWeight}|${t.italic ? 1 : 0}`; }).join(';') : '';
+  useEffect(() => {
+    for (const k of new Set(fontKey.split(';').filter(Boolean))) {
+      const [family, weight, italic] = k.split('|');
+      void loadFont(family, Number(weight), italic === '1');
+    }
+  }, [fontKey]);
 
   const fitText = () => {
     if (!selectedLayer || selectedLayer.type !== 'text') return;
@@ -746,6 +787,7 @@ export function Studio({ id }: { id: string }) {
             zoom={zoom}
             urls={urls}
             onSelect={setSelectedId}
+            onEditText={id => { setSelectedId(id); setTextEditId(id); }}
             onUpdate={(layerId, patch, key) => {
               if (!doc) return;
               const current = findLayer(doc, zoneId, layerId);
@@ -847,6 +889,15 @@ export function Studio({ id }: { id: string }) {
         {inspectorPanel}
       </Modal>
 
+      <TextEditor
+        layer={editedTextLayer}
+        onClose={() => setTextEditId(null)}
+        onText={text => patchEditedText({ text }, `text:${textEditId}`)}
+        onFont={family => { void changeFont(family); }}
+        onWeight={weight => { void changeWeight(weight); }}
+        onColor={fill => patchEditedText({ fill }, `fill:${textEditId}`)}
+        onRemove={() => { if (doc && textEditId) { commit(removeLayer(doc, zoneId, textEditId)); setSelectedId(null); setTextEditId(null); } }}
+      />
       <AuthDialog
         open={authOpen}
         onClose={() => setAuthOpen(false)}

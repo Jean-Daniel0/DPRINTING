@@ -18,6 +18,7 @@ type Props = {
   zoom: number;
   urls: Record<string, string>;
   onSelect: (id: string | null) => void;
+  onEditText?: (id: string) => void;
   onUpdate: (id: string, patch: Partial<Layer>, key?: string) => void;
 };
 
@@ -35,11 +36,12 @@ function dashedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numb
   ctx.restore();
 }
 
-export function StudioCanvas({ zone, productId, tintHex, view, layers, selectedId, zoom, urls, onSelect, onUpdate }: Props) {
+export function StudioCanvas({ zone, productId, tintHex, view, layers, selectedId, zoom, urls, onSelect, onEditText, onUpdate }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const dragRef = useRef<DragState | null>(null);
+  const tapRef = useRef<{ id: string; x: number; y: number } | null>(null);
   const [size, setSize] = useState({ width: 640, height: 520 });
   const [guides, setGuides] = useState<Guide[]>([]);
   const version = useImageVersion();
@@ -218,6 +220,8 @@ export function StudioCanvas({ zone, productId, tintHex, view, layers, selectedI
     const point = pointOf(event);
     const threshold = 12 / ppm;
 
+    tapRef.current = null;
+    const textTap = () => { if (selected && selected.type === 'text') tapRef.current = { id: selected.id, x: event.clientX, y: event.clientY }; };
     if (selected && !selected.locked) {
       const rotation = handlePoint(selected, 'n');
       if (Math.hypot(point.x - rotation.x, point.y - (rotation.y - 26 / ppm)) <= threshold) {
@@ -229,6 +233,7 @@ export function StudioCanvas({ zone, productId, tintHex, view, layers, selectedI
         const hp = handlePoint(selected, h);
         if (Math.abs(point.x - hp.x) <= threshold && Math.abs(point.y - hp.y) <= threshold) {
           dragRef.current = { mode: 'resize', id: selected.id, start: selected, handle: h, pointer: point };
+          textTap();
           event.currentTarget.setPointerCapture(event.pointerId);
           return;
         }
@@ -239,6 +244,7 @@ export function StudioCanvas({ zone, productId, tintHex, view, layers, selectedI
     onSelect(hit?.id ?? null);
     if (!hit || hit.locked) return;
     dragRef.current = { mode: 'move', id: hit.id, start: hit, pointer: point };
+    tapRef.current = hit.type === 'text' ? { id: hit.id, x: event.clientX, y: event.clientY } : null;
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
@@ -277,6 +283,10 @@ export function StudioCanvas({ zone, productId, tintHex, view, layers, selectedI
   };
 
   const endDrag = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const tap = tapRef.current;
+    tapRef.current = null;
+    // Un simple toucher sur un texte (sans le déplacer) ouvre sa modification.
+    if (tap && event.type === 'pointerup' && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < 6) onEditText?.(tap.id);
     dragRef.current = null;
     setGuides([]);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
