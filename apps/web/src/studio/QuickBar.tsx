@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, ImagePlus, Minus, Plus, RotateCcw, RotateCw, Target, Trash2, Type,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, ImagePlus, Layers, Minus, Plus, RotateCcw, RotateCw, SlidersHorizontal, Target, Trash2, Type,
 } from 'lucide-react';
 import { cn } from '../components/ui';
 
@@ -18,6 +18,8 @@ type Props = {
   onCenter: () => void;
   onDuplicate: () => void;
   onRemove: () => void;
+  onOpenElements?: () => void;
+  onOpenSettings?: () => void;
 };
 
 /** Un bouton qui répète son action tant qu'on reste appuyé (déplacement fin, agrandissement…). */
@@ -54,10 +56,10 @@ function HoldButton({ label, onAct, children, className }: { label: string; onAc
   );
 }
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+function Group({ title, children, wide }: { title: string; children: React.ReactNode; wide?: boolean }) {
   return (
     <div className="flex items-center gap-1.5">
-      <span className="w-[58px] shrink-0 text-[9px] font-bold uppercase leading-tight tracking-[0.06em] text-ink-400">{title}</span>
+      <span className={cn(wide && "w-[58px]", "shrink-0 text-[9px] font-bold uppercase leading-tight tracking-[0.06em] text-ink-400")}>{title}</span>
       {children}
     </div>
   );
@@ -67,23 +69,29 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 export function QuickBar(props: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   return (
-    <div className="space-y-2 border-b border-ink-200 bg-white/70 px-3 py-2">
-      <div className="flex flex-wrap gap-2">
+    <div className="space-y-2 border-t border-ink-200 bg-white/80 px-3 py-2">
+      <div className="flex gap-2">
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
           disabled={props.uploading}
-          className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink-950 px-3 text-[13px] font-bold leading-tight text-paper transition active:scale-95 hover:bg-ink-800 disabled:opacity-50 sm:flex-none"
+          className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink-950 px-2 text-[12px] font-bold leading-tight sm:flex-none sm:px-4 sm:text-[13px] text-paper transition active:scale-95 hover:bg-ink-800 disabled:opacity-50 sm:flex-none"
         >
           <ImagePlus size={17} className="shrink-0" /> {props.uploading ? 'Envoi…' : 'Ajouter une image'}
         </button>
         <button
           type="button"
           onClick={props.onAddText}
-          className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-ink-950 bg-white px-3 text-[13px] font-bold leading-tight text-ink-950 transition active:scale-95 hover:bg-ink-100 sm:flex-none"
+          className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-ink-950 bg-white px-2 text-[12px] font-bold leading-tight sm:flex-none sm:px-4 sm:text-[13px] text-ink-950 transition active:scale-95 hover:bg-ink-100 sm:flex-none"
         >
           <Type size={17} className="shrink-0" /> Ajouter un texte
         </button>
+        {props.onOpenElements ? (
+          <button type="button" onClick={props.onOpenElements} aria-label="Tous les éléments du design" title="Tous les éléments du design" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-ink-200 bg-white text-ink-700 transition active:scale-95 hover:border-ink-950 xl:hidden"><Layers size={18} /></button>
+        ) : null}
+        {props.onOpenSettings ? (
+          <button type="button" onClick={props.onOpenSettings} disabled={!props.hasSelection} aria-label="Réglages détaillés de l’élément" title="Réglages détaillés de l’élément" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-ink-200 bg-white text-ink-700 transition active:scale-95 hover:border-ink-950 disabled:opacity-40 xl:hidden"><SlidersHorizontal size={18} /></button>
+        ) : null}
         <input
           ref={fileRef}
           type="file"
@@ -103,7 +111,7 @@ export function QuickBar(props: Props) {
 
       {props.hasSelection ? (
         <div className="space-y-1.5 rounded-2xl border border-ink-200 bg-paper/80 p-2">
-          <Group title="Déplacer">
+          <Group title="Déplacer" wide>
             <div className="flex gap-1">
               <HoldButton label="Aller à gauche" onAct={() => props.onNudge(-1.5, 0)}><ArrowLeft size={17} /></HoldButton>
               <HoldButton label="Monter" onAct={() => props.onNudge(0, -1.5)}><ArrowUp size={17} /></HoldButton>

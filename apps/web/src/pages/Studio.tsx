@@ -700,9 +700,11 @@ export function Studio({ id }: { id: string }) {
   );
 
   const canvasBlock = (
-    <section className="flex min-h-0 flex-col overflow-hidden rounded-3xl border border-ink-200 bg-paper-deep/50">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-200 bg-paper/90 px-3 py-2">
-        <div className="flex gap-1">
+    <section className="flex min-h-0 flex-col overflow-hidden rounded-3xl border border-ink-200 bg-paper-deep/50 xl:h-[calc(100dvh-1rem)]">
+      <div className="flex items-center justify-between gap-1 border-b border-ink-200 bg-paper/90 px-2 py-1.5">
+        <div className="flex min-w-0 items-center gap-1">
+          <Link to={`/produit/${product.id}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-ink-200 bg-white text-ink-600 hover:text-ink-950" aria-label="Retour au produit" title="Retour au produit"><ArrowLeft size={16} /></Link>
+          <span className={cn('mx-0.5 h-2 w-2 shrink-0 rounded-full', autoSaved ? 'bg-emerald-500' : 'bg-ink-300')} title={autoSaved ? 'Design enregistré automatiquement' : 'Enregistrement automatique activé'} aria-label={autoSaved ? 'Design enregistré automatiquement' : 'Enregistrement automatique activé'} role="status" />
           {product.zones.map(printZone => {
             const count = doc.zones[printZone.id]?.layers.length ?? 0;
             return (
@@ -717,43 +719,23 @@ export function Studio({ id }: { id: string }) {
             );
           })}
         </div>
-        <div className="flex items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-0.5">
           <button type="button" onClick={undo} disabled={!historyRef.current?.canUndo} title="Annuler (Ctrl+Z)" className="grid h-9 w-9 place-items-center rounded-lg text-ink-500 hover:bg-white hover:text-ink-950 disabled:opacity-30"><Undo2 size={16} /></button>
           <button type="button" onClick={redo} disabled={!historyRef.current?.canRedo} title="Rétablir (Ctrl+Maj+Z)" className="grid h-9 w-9 place-items-center rounded-lg text-ink-500 hover:bg-white hover:text-ink-950 disabled:opacity-30"><Redo2 size={16} /></button>
-          <span className="mx-1 h-5 w-px bg-ink-200" />
-          <button type="button" onClick={() => setZoom(z => Math.max(0.5, Math.round((z - 0.15) * 100) / 100))} title="Réduire" className="grid h-9 w-9 place-items-center rounded-lg text-ink-500 hover:bg-white hover:text-ink-950"><ZoomOut size={16} /></button>
-          <button type="button" onClick={() => setZoom(1)} title="Ajuster" className="min-h-9 min-w-12 rounded-lg px-1 text-[11px] font-semibold tabular-nums text-ink-500 hover:bg-white hover:text-ink-950">{Math.round(zoom * 100)} %</button>
-          <button type="button" onClick={() => setZoom(z => Math.min(2.5, Math.round((z + 0.15) * 100) / 100))} title="Agrandir" className="grid h-9 w-9 place-items-center rounded-lg text-ink-500 hover:bg-white hover:text-ink-950"><ZoomIn size={16} /></button>
-          <span className="mx-1 h-5 w-px bg-ink-200" />
+          <span className="mx-1 hidden h-5 w-px bg-ink-200 sm:block" />
+          <button type="button" onClick={() => setZoom(z => Math.max(0.5, Math.round((z - 0.15) * 100) / 100))} title="Réduire" className="hidden h-9 sm:grid w-9 place-items-center rounded-lg text-ink-500 hover:bg-white hover:text-ink-950"><ZoomOut size={16} /></button>
+          <button type="button" onClick={() => setZoom(1)} title="Ajuster" className="hidden min-h-9 sm:block min-w-12 rounded-lg px-1 text-[11px] font-semibold tabular-nums text-ink-500 hover:bg-white hover:text-ink-950">{Math.round(zoom * 100)} %</button>
+          <button type="button" onClick={() => setZoom(z => Math.min(2.5, Math.round((z + 0.15) * 100) / 100))} title="Agrandir" className="hidden h-9 sm:grid w-9 place-items-center rounded-lg text-ink-500 hover:bg-white hover:text-ink-950"><ZoomIn size={16} /></button>
+          <span className="mx-1 hidden h-5 w-px bg-ink-200 sm:block" />
           <button type="button" onClick={reset} title="Nouveau design" className="grid h-9 w-9 place-items-center rounded-lg text-ink-500 hover:bg-white hover:text-ink-950"><RotateCcw size={16} /></button>
         </div>
       </div>
 
-      <QuickBar
-        empty={(doc.zones[zoneId]?.layers.length ?? 0) === 0}
-        uploading={uploading}
-        hasSelection={Boolean(selectedLayer)}
-        onUpload={file => void uploadImage(file)}
-        onAddText={addText}
-        onNudge={nudgeSelected}
-        onScale={scaleSelected}
-        onRotate={rotateSelected}
-        onCenter={centerSelected}
-        onDuplicate={() => { if (selectedLayer) { const r = duplicateLayer(doc, zoneId, selectedLayer.id); commit(r.doc); if (r.newId) setSelectedId(r.newId); } }}
-        onRemove={() => { if (selectedLayer) { commit(removeLayer(doc, zoneId, selectedLayer.id)); setSelectedId(null); } }}
-      />
-
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex items-center justify-between gap-2 px-3 pt-2">
-          <div className="flex gap-1.5 xl:hidden">
-            <button type="button" onClick={() => setLayersOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-[11px] font-semibold"><Layers size={14} /> Tous les éléments</button>
-            <button type="button" onClick={() => setInspectorOpen(true)} disabled={!selectedLayer} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-[11px] font-semibold disabled:opacity-40"><SlidersHorizontal size={14} /> Réglages</button>
-          </div>
-          <p className="hidden text-[10px] font-medium text-ink-400 xl:block">
-            {selectedLayer ? `${selectedLayer.name} · ${Math.round(selectedLayer.width)} × ${Math.round(selectedLayer.height)} mm` : 'Votre design s’affiche directement sur le produit · glissez les éléments · poignées pour redimensionner'}
-          </p>
-        </div>
-        <div className="flex min-h-[380px] flex-1 xl:h-[calc(100dvh-260px)] xl:max-h-[820px] xl:min-h-[520px]">
+        <p className="hidden px-3 pt-2 text-[10px] font-medium text-ink-400 xl:block">
+          {selectedLayer ? `${selectedLayer.name} · ${Math.round(selectedLayer.width)} × ${Math.round(selectedLayer.height)} mm` : 'Votre design s’affiche directement sur le produit · glissez les éléments · poignées pour redimensionner'}
+        </p>
+        <div className="flex min-h-[200px] flex-1 overflow-hidden xl:min-h-0">
           <StudioCanvas
             zone={zone}
             productId={product.id}
@@ -774,33 +756,34 @@ export function Studio({ id }: { id: string }) {
           />
         </div>
       </div>
+
+      <QuickBar
+        empty={(doc.zones[zoneId]?.layers.length ?? 0) === 0}
+        uploading={uploading}
+        hasSelection={Boolean(selectedLayer)}
+        onUpload={file => void uploadImage(file)}
+        onAddText={addText}
+        onNudge={nudgeSelected}
+        onScale={scaleSelected}
+        onRotate={rotateSelected}
+        onCenter={centerSelected}
+        onDuplicate={() => { if (selectedLayer) { const r = duplicateLayer(doc, zoneId, selectedLayer.id); commit(r.doc); if (r.newId) setSelectedId(r.newId); } }}
+        onRemove={() => { if (selectedLayer) { commit(removeLayer(doc, zoneId, selectedLayer.id)); setSelectedId(null); } }}
+        onOpenElements={() => setLayersOpen(true)}
+        onOpenSettings={() => setInspectorOpen(true)}
+      />
     </section>
   );
 
   return (
-    <Container className="py-4 sm:py-6">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link to={`/produit/${product.id}`} className="grid h-9 w-9 place-items-center rounded-full border border-ink-200 text-ink-500 hover:text-ink-950" aria-label="Retour au produit"><ArrowLeft size={16} /></Link>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Studio · {product.name}</p>
-            <h1 className="font-display text-xl uppercase leading-none tracking-tight sm:text-2xl">Composez votre design</h1>
-            <p className="mt-1 text-[11px] font-semibold text-emerald-700" aria-live="polite">{autoSaved ? 'Design enregistré automatiquement' : 'Enregistrement automatique activé'}</p>
-          </div>
-        </div>
-        <div className="hidden items-center gap-2 sm:flex">
-          <Badge tone="cobalt">Prix serveur</Badge>
-          <Badge tone="mint">PNG {Math.min(PRINT_METHODS[method].minDpi, product.printDpi ?? PRINT_METHODS[method].minDpi)} DPI</Badge>
-        </div>
-      </div>
-
+    <div className="mx-auto flex min-h-dvh w-full max-w-[1800px] flex-col px-2 pb-2 pt-2 sm:px-3">
       {actionError ? (
         <div className="mb-3">
           <Notice tone="danger" title="Action impossible">{actionError}</Notice>
         </div>
       ) : null}
 
-      <div className="mb-3 xl:hidden">
+      <div className="mb-2 xl:hidden">
         <Segmented
           value={tab}
           onChange={setTab}
@@ -813,7 +796,7 @@ export function Studio({ id }: { id: string }) {
         />
       </div>
 
-      <div className="hidden gap-4 xl:grid xl:grid-cols-[250px_minmax(0,1fr)_350px]">
+      <div className="hidden gap-3 xl:grid xl:grid-cols-[260px_minmax(0,1fr)_350px]">
         <aside className="space-y-4">
           <div className="rounded-3xl border border-ink-200 bg-white/60 p-3">{layersPanel}</div>
           <div className="rounded-3xl border border-ink-200 bg-white/60 p-3">{inspectorPanel}</div>
@@ -826,8 +809,8 @@ export function Studio({ id }: { id: string }) {
         </aside>
       </div>
 
-      <div className="xl:hidden">
-        {tab === 'design' ? <div className="pb-24">{canvasBlock}</div> : null}
+      <div className="flex flex-1 flex-col xl:hidden">
+        {tab === 'design' ? <div className="flex h-[calc(100dvh-70px)] flex-col pb-[84px] [&>section]:min-h-0 [&>section]:flex-1">{canvasBlock}</div> : null}
         {tab === 'apercu' ? (
           <div className="space-y-4 pb-24">
             {viewer}
@@ -893,6 +876,6 @@ export function Studio({ id }: { id: string }) {
           </div>
         </div>
       ) : null}
-    </Container>
+    </div>
   );
 }

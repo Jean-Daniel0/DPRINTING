@@ -46,6 +46,15 @@ function Router() {
 
 export function App() {
   useEffect(() => { void loadAuth(); }, []);
+  const location = useLocation();
+  // Le studio occupe tout l'écran : ni en-tête ni pied de page du site (il a sa propre barre, avec le bouton retour).
+  if (matchPath('/studio/:id', location.path)) {
+    return (
+      <div className="min-h-dvh">
+        <div id="contenu"><Router /></div>
+      </div>
+    );
+  }
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#contenu" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-ink-950 focus:px-4 focus:py-2 focus:text-paper">

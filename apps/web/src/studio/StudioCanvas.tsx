@@ -71,7 +71,7 @@ export function StudioCanvas({ zone, productId, tintHex, view, layers, selectedI
   let ppm: number;
   let photoScale = 0;
   if (photoMode && mock) {
-    const fitPhoto = Math.min((size.width - 24) / mock.width, Math.max(size.height - 24, 480) / mock.height);
+    const fitPhoto = Math.min((size.width - 24) / mock.width, Math.max(size.height - 24, 200) / mock.height);
     photoScale = Math.max(0.1, fitPhoto * zoom);
     ppm = Math.max(0.02, (photoScale * (mock.bbox[2] - mock.bbox[0])) / zone.widthMm);
   } else {
