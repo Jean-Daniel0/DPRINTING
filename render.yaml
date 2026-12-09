@@ -34,3 +34,5 @@ services:
         sync: false
       - key: DATABASE_URL
         sync: false
+      - key: CLIPART_API_KEY
+        sync: false

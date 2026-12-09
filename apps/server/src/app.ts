@@ -17,6 +17,7 @@ import { registerVendorListings } from './vendorListings';
 import { registerPartnerOrders } from './partnerOrders';
 import { registerPartnerPreview } from './vendzaPublish';
 import { assetUrl, createAsset, sourceUrls } from './assets';
+import { registerClipart } from './clipart';
 import { newId, type Sql } from './db';
 import { badRequest, errorHandler, HttpError, notFound } from './errors';
 import { adminGetOrder, adminListOrders, createOrder, getOrderForCustomer, orderStats, updateOrderStatus } from './orders';
@@ -326,6 +327,7 @@ export function buildApp({ config, sql, storage }: Deps): Express {
 
   registerVendza(app, config);
   registerVendorListings(app, config, sql, storage, csrf);
+  registerClipart(app, config, sql, storage, csrf, rateLimit);
   registerPartnerOrders(app, config, sql);
   registerPartnerPreview(app, config, sql, storage);
 

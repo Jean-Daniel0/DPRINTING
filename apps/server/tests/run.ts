@@ -61,6 +61,7 @@ const config = loadConfig({
   ADMIN_EMAIL: 'admin@test.local',
   ADMIN_PASSWORD_HASH: hashPassword(adminPassword),
   PUBLIC_URL: 'http://127.0.0.1:3999',
+  CLIPART_API_KEY: 'cle-de-test',
   VENDZA_SELLEREX_URL: 'https://sellerex.test', VENDZA_API_URL: 'http://127.0.0.1:1', VENDZA_OAUTH_CLIENT_SECRET: 'p'.repeat(40),
 });
 const sql = await openDatabase(config);
@@ -297,6 +298,38 @@ try {
     const asAdmin = cookieOf(login).replace('dp_customer=', 'dp_admin=');
     assert.equal((await call('/api/admin/orders', { cookie: asAdmin })).status, 401);
     customerCookie = cookieOf(login);
+  });
+
+  await t('bibliothèque : recherche CC0, import dans notre stockage, refus des autres licences', async () => {
+    const realFetch = globalThis.fetch;
+    const seen: string[] = [];
+    globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url);
+      if (url.hostname !== 'clipart.free' && url.hostname !== 'cdn.clipart.test') return realFetch(input, init);
+      seen.push(url.pathname + url.search.replace(/key=[^&]*/, 'key=***'));
+      const json = (b: unknown) => new Response(JSON.stringify(b), { headers: { 'content-type': 'application/json' } });
+      if (url.pathname === '/api/clipart/search') return json({ results: [{ slug: 'coeur-rouge-1', title: 'Cœur', svg_url: 'https://cdn.clipart.test/c.svg', png_urls: { '400': 'https://cdn.clipart.test/c400.png', '800': 'https://cdn.clipart.test/c800.png' } }] });
+      if (url.pathname === '/api/clipart/coeur-rouge-1/') return json({ title: 'Cœur', license: 'CC0 1.0', png_urls: { '800': 'https://cdn.clipart.test/c800.png', '1600': 'https://cdn.clipart.test/c1600.png' } });
+      if (url.pathname === '/api/clipart/payant-2/') return json({ title: 'Marque', license: 'All rights reserved', png_urls: { '800': 'https://cdn.clipart.test/p.png' } });
+      if (url.hostname === 'cdn.clipart.test') return new Response(new Uint8Array(png(300, 300)), { headers: { 'content-type': 'image/png' } });
+      return new Response('{}', { status: 404 });
+    }) as typeof fetch;
+    try {
+      assert.equal((await call('/api/library/status')).json.enabled, true);
+      const found = await call('/api/library/search?q=coeur');
+      assert.equal(found.status, 200);
+      assert.equal(found.json.items[0].slug, 'coeur-rouge-1');
+      assert.ok(found.json.items[0].thumb.startsWith('/api/library/'), 'la vignette passe par notre serveur');
+      assert.ok(seen.some(u => u.includes('license=cc0') && u.includes('key=***')), 'recherche limitée au domaine public, clé côté serveur');
+      const thumb = await call(found.json.items[0].thumb);
+      assert.equal(thumb.status, 200);
+      const imp = await call('/api/library/import', { method: 'POST', csrf: true, body: { slug: 'coeur-rouge-1' } });
+      assert.equal(imp.status, 201);
+      assert.equal(imp.json.width, 300);
+      assert.ok(imp.json.url && imp.json.id);
+      assert.equal((await call('/api/library/import', { method: 'POST', csrf: true, body: { slug: 'payant-2' } })).status, 400, 'licence non libre refusée');
+      assert.equal((await call('/api/library/import', { method: 'POST', csrf: true, body: { slug: '../../etc' } })).status, 400);
+    } finally { globalThis.fetch = realFetch; }
   });
 
   await t('connexion unique : l’e-mail administrateur ouvre la session d’administration', async () => {

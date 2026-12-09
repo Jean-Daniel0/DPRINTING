@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, ImagePlus, Layers, Minus, Plus, RotateCcw, RotateCw, SlidersHorizontal, Target, Trash2, Type,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, ImagePlus, Layers, Library, Minus, Plus, RotateCcw, RotateCw, SlidersHorizontal, Target, Trash2, Type,
 } from 'lucide-react';
 import { cn } from '../components/ui';
 
@@ -18,6 +18,7 @@ type Props = {
   onCenter: () => void;
   onDuplicate: () => void;
   onRemove: () => void;
+  onOpenLibrary?: () => void;
   onOpenElements?: () => void;
   onOpenSettings?: () => void;
 };
@@ -77,15 +78,18 @@ export function QuickBar(props: Props) {
           disabled={props.uploading}
           className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink-950 px-2 text-[12px] font-bold leading-tight sm:flex-none sm:px-4 sm:text-[13px] text-paper transition active:scale-95 hover:bg-ink-800 disabled:opacity-50 sm:flex-none"
         >
-          <ImagePlus size={17} className="shrink-0" /> {props.uploading ? 'Envoi…' : 'Ajouter une image'}
+          <ImagePlus size={17} className="shrink-0" /> {props.uploading ? 'Envoi…' : <><span className="sm:hidden">Image</span><span className="hidden sm:inline">Ajouter une image</span></>}
         </button>
         <button
           type="button"
           onClick={props.onAddText}
           className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-ink-950 bg-white px-2 text-[12px] font-bold leading-tight sm:flex-none sm:px-4 sm:text-[13px] text-ink-950 transition active:scale-95 hover:bg-ink-100 sm:flex-none"
         >
-          <Type size={17} className="shrink-0" /> Ajouter un texte
+          <Type size={17} className="shrink-0" /> <span className="sm:hidden">Texte</span><span className="hidden sm:inline">Ajouter un texte</span>
         </button>
+        {props.onOpenLibrary ? (
+          <button type="button" onClick={props.onOpenLibrary} className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-ink-950 bg-white px-2 text-[12px] font-bold leading-tight sm:flex-none sm:px-4 sm:text-[13px]"><Library size={16} /> <span className="sm:hidden">Clipart</span><span className="hidden sm:inline">Bibliothèque</span></button>
+        ) : null}
         {props.onOpenElements ? (
           <button type="button" onClick={props.onOpenElements} aria-label="Tous les éléments du design" title="Tous les éléments du design" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-ink-200 bg-white text-ink-700 transition active:scale-95 hover:border-ink-950 xl:hidden"><Layers size={18} /></button>
         ) : null}

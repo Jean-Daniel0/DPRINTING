@@ -18,6 +18,7 @@ import { emptyDocumentFor, firstOrderableMethod, paintZone, renderProductionPng 
 import { saveDraft } from '../lib/draft';
 import { QuickBar } from '../studio/QuickBar';
 import { TextEditor } from '../studio/TextEditor';
+import { LibraryModal } from '../studio/LibraryModal';
 import { loadFont, nearestWeight } from '../studio/fonts';
 import { navigate, Link } from '../lib/router';
 import { getAuth, loadAuth } from '../lib/auth';
@@ -112,6 +113,9 @@ export function Studio({ id }: { id: string }) {
   const [preparing, setPreparing] = useState<{ step: string; progress: number } | null>(null);
   const [layersOpen, setLayersOpen] = useState(false);
   const [textEditId, setTextEditId] = useState<string | null>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryOn, setLibraryOn] = useState(false);
+  useEffect(() => { api.library.status().then(r => setLibraryOn(r.enabled)).catch(() => setLibraryOn(false)); }, []);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [mockupVersion, setMockupVersion] = useState(0);
   const [authOpen, setAuthOpen] = useState(false);
@@ -377,6 +381,23 @@ export function Studio({ id }: { id: string }) {
     setSelectedId(layer.id);
   };
 
+  // Ajoute au design une image déjà enregistrée sur le serveur (import ou bibliothèque).
+  const addImageAsset = async (asset: { id: string; url: string; width: number; height: number }, name: string) => {
+    if (!doc || !zone) return;
+    registerAsset(asset.id, asset.url);
+    setUrls(current => ({ ...current, [asset.id]: asset.url }));
+    await loadImage(asset.id, asset.url);
+    const maxMm = Math.min(Math.max(220, zone.widthMm * 0.45), zone.widthMm * 0.72, zone.heightMm * 0.6);
+    const layer = constrainToZone(makeImage(asset.id, asset.width, asset.height, zone.widthMm / 2, zone.heightMm / 2, maxMm, name), zone);
+    commit(addLayer(doc, zoneId, layer));
+    setSelectedId(layer.id);
+  };
+
+  const pickClipart = async (slug: string) => {
+    const asset = await api.library.importClipart(slug);
+    await addImageAsset(asset, asset.name);
+  };
+
   const uploadImage = async (file: File) => {
     if (!doc || !product || !zone) return;
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
@@ -391,16 +412,7 @@ export function Studio({ id }: { id: string }) {
     setActionError(null);
     try {
       const asset = await api.uploadAsset({ kind: 'source', file, filename: file.name });
-      registerAsset(asset.id, asset.url);
-      setUrls(current => ({ ...current, [asset.id]: asset.url }));
-      await loadImage(asset.id, asset.url);
-      const maxMm = Math.min(Math.max(220, zone.widthMm * 0.45), zone.widthMm * 0.72, zone.heightMm * 0.6);
-      const layer = constrainToZone(
-        makeImage(asset.id, asset.width, asset.height, zone.widthMm / 2, zone.heightMm / 2, maxMm, file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image'),
-        zone,
-      );
-      commit(addLayer(doc, zoneId, layer));
-      setSelectedId(layer.id);
+      await addImageAsset(asset, file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image');
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Import impossible.');
     } finally {
@@ -826,6 +838,7 @@ export function Studio({ id }: { id: string }) {
         onCenter={centerSelected}
         onDuplicate={() => { if (selectedLayer) { const r = duplicateLayer(doc, zoneId, selectedLayer.id); commit(r.doc); if (r.newId) setSelectedId(r.newId); } }}
         onRemove={() => { if (selectedLayer) { commit(removeLayer(doc, zoneId, selectedLayer.id)); setSelectedId(null); } }}
+        onOpenLibrary={libraryOn ? () => setLibraryOpen(true) : undefined}
         onOpenElements={() => setLayersOpen(true)}
         onOpenSettings={() => setInspectorOpen(true)}
       />
@@ -904,6 +917,7 @@ export function Studio({ id }: { id: string }) {
         {inspectorPanel}
       </Modal>
 
+      <LibraryModal open={libraryOpen} onClose={() => setLibraryOpen(false)} onPick={pickClipart} />
       <TextEditor
         layer={editedTextLayer}
         onClose={() => setTextEditId(null)}

@@ -70,6 +70,11 @@ export const api = {
   catalog: () => request<{ products: ProductDef[] }>('/api/catalog'),
   product: (id: string) => request<{ product: ProductDef }>(`/api/products/${encodeURIComponent(id)}`),
   quote: (payload: QuotePayload) => request<QuoteResponse>('/api/quotes', json(payload)),
+  library: {
+    status: () => request<{ enabled: boolean }>('/api/library/status'),
+    search: (q: string, page: number) => request<{ items: { slug: string; title: string; thumb: string }[]; page: number; hasMore: boolean }>(`/api/library/search?q=${encodeURIComponent(q)}&page=${page}`),
+    importClipart: (slug: string) => request<{ id: string; url: string; name: string; width: number; height: number }>('/api/library/import', json({ slug })),
+  },
   saveDesign: (productId: string, document: DesignDocument) =>
     request<DesignRecord>('/api/designs', json({ productId, document })),
   design: (id: string) => request<DesignRecord>(`/api/designs/${encodeURIComponent(id)}`),

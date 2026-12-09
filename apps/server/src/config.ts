@@ -11,6 +11,7 @@ export type AppConfig = {
   supabase: { url: string; serviceRoleKey: string; bucket: string } | null;
   sessionSecret: string;
   vendza: { sellerexUrl: string; apiUrl: string; clientId: string; clientSecret: string } | null;
+  clipartKey: string | null;
   adminEmail: string;
   adminPasswordHash: string;
   webDist: string;
@@ -67,6 +68,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       ? { sellerexUrl: env.VENDZA_SELLEREX_URL, apiUrl: env.VENDZA_API_URL.replace(/\/$/, ''), clientId: 'dprinting', clientSecret: env.VENDZA_OAUTH_CLIENT_SECRET }
       : null,
     sessionSecret: env.SESSION_SECRET || 'dev-only-session-secret-change-me',
+    clipartKey: env.CLIPART_API_KEY?.trim() || null,
     adminEmail: (env.ADMIN_EMAIL || 'admin@dprinting.local').toLowerCase(),
     // Hash de « dprinting-dev » : utilisé uniquement hors production. Voir `npm run admin:hash`.
     adminPasswordHash: env.ADMIN_PASSWORD_HASH || 'scrypt$16384$8$1$X+5395ez942RloH08PFH2Q==$EjCoyK+ythNmbN3TiNRZ8XY35lTQqdNr6HKNLOxPZv2j7enw8aOJ1e6aFDPVN7oSRG3IXoXsrsixGdgotr8Mgg==',
