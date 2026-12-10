@@ -55,7 +55,7 @@ type AdminOrderSummary = {
   customer: OrderRecord['customer']; totals: { subtotalCents: number; discountCents: number; totalCents: number };
   createdAt: string; quantity: number; products: string;
 };
-export type AdminOrderDetail = OrderRecord & { productionUrls: Record<string, string> };
+export type AdminOrderDetail = OrderRecord & { productionUrls: Record<string, string>; sourceFiles: Record<string, { assetId: string; width: number | null; height: number | null; bytes: number }[]> };
 
 export const api = {
   account: {

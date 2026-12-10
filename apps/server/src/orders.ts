@@ -211,7 +211,33 @@ export async function adminListOrders(sql: Sql, limit = 50, offset = 0): Promise
   }));
 }
 
-export async function adminGetOrder(sql: Sql, storage: Storage, id: string): Promise<OrderRecord & { productionUrls: Record<string, string> }> {
+export type OrderSourceFile = { assetId: string; width: number | null; height: number | null; bytes: number };
+
+/** Images d'origine importées par le client dans ce design (celles qu'il a choisies, avant mise en page). */
+export async function designSourceFiles(sql: Sql, designId: string): Promise<OrderSourceFile[]> {
+  const { rows } = await sql.query<{ document: { zones?: Record<string, { layers?: { type?: string; assetId?: string }[] }> } }>('select document from designs where id = $1', [designId]);
+  const ids = new Set<string>();
+  for (const z of Object.values(rows[0]?.document?.zones ?? {})) for (const l of z.layers ?? []) if (l.type === 'image' && l.assetId) ids.add(l.assetId);
+  if (!ids.size) return [];
+  const found = await sql.query<{ id: string; width: number | null; height: number | null; bytes: number }>("select id, width, height, bytes from assets where kind = 'source' and id = any($1::uuid[])", [[...ids]]);
+  return found.rows.map(r => ({ assetId: r.id, width: r.width, height: r.height, bytes: r.bytes }));
+}
+
+/** Un fichier n'est téléchargeable par l'administrateur que s'il appartient bien à cette commande. */
+export async function adminOrderFile(sql: Sql, storage: Storage, orderId: string, assetId: string): Promise<{ asset: AssetRow; buffer: Buffer; number: number }> {
+  const detail = await adminGetOrder(sql, storage, orderId);
+  const allowed = new Set<string>();
+  for (const item of detail.items) {
+    for (const z of item.zones) allowed.add(z.productionAssetId);
+    for (const p of item.previews) allowed.add(p.assetId);
+    for (const s of detail.sourceFiles[item.designId] ?? []) allowed.add(s.assetId);
+  }
+  if (!allowed.has(assetId)) throw notFound('Fichier introuvable pour cette commande.');
+  const asset = await getAsset(sql, assetId);
+  return { asset, buffer: await storage.get(asset.storage_key), number: detail.number };
+}
+
+export async function adminGetOrder(sql: Sql, storage: Storage, id: string): Promise<OrderRecord & { productionUrls: Record<string, string>; sourceFiles: Record<string, OrderSourceFile[]> }> {
   const { rows } = await sql.query<OrderRow>('select * from orders where id = $1', [id]);
   const row = rows[0];
   if (!row) throw notFound('Commande introuvable.');
@@ -224,7 +250,9 @@ export async function adminGetOrder(sql: Sql, storage: Storage, id: string): Pro
       productionUrls[z.productionAssetId] = await assetUrl(storage, asset, 3600);
     }
   }
-  return { ...order, productionUrls };
+  const sourceFiles: Record<string, OrderSourceFile[]> = {};
+  for (const item of order.items) if (!sourceFiles[item.designId]) sourceFiles[item.designId] = await designSourceFiles(sql, item.designId).catch(() => []);
+  return { ...order, productionUrls, sourceFiles };
 }
 
 function toOrder(row: OrderRow, items: OrderItemSnapshot[]): OrderRecord {

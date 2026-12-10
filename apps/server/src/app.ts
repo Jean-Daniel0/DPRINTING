@@ -20,7 +20,7 @@ import { assetUrl, createAsset, sourceUrls } from './assets';
 import { registerClipart } from './clipart';
 import { newId, type Sql } from './db';
 import { badRequest, errorHandler, HttpError, notFound } from './errors';
-import { adminGetOrder, adminListOrders, createOrder, getOrderForCustomer, orderStats, updateOrderStatus } from './orders';
+import { adminGetOrder, adminListOrders, adminOrderFile, createOrder, getOrderForCustomer, orderStats, updateOrderStatus } from './orders';
 import { getProduct, listProducts, saveProduct, disableProduct } from './products';
 import { accountLoginSchema, accountRegisterSchema, adminLoginSchema, assetUploadSchema, checkoutPayloadSchema, designPayloadSchema, orderPatchSchema, quotePayloadSchema } from './schemas';
 import { LocalStorage, type Storage } from './storage';
@@ -317,6 +317,16 @@ export function buildApp({ config, sql, storage }: Deps): Express {
     res.json({ orders: await adminListOrders(sql, Number.isFinite(limit) ? limit : 50, Number.isFinite(offset) ? offset : 0) });
   });
   admin.get('/orders/:id', async (req, res) => { res.json({ order: await adminGetOrder(sql, storage, req.params.id) }); });
+  // Téléchargement direct (même domaine) : le fichier s'enregistre avec un vrai nom, sans lien externe qui expire.
+  admin.get('/orders/:id/file/:assetId', async (req, res) => {
+    const { asset, buffer, number } = await adminOrderFile(sql, storage, String(req.params.id), String(req.params.assetId));
+    const label = String(req.query.nom ?? '').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || asset.kind;
+    const ext = asset.mime === 'image/jpeg' ? 'jpg' : asset.mime === 'image/webp' ? 'webp' : 'png';
+    res.setHeader('Content-Type', asset.mime);
+    res.setHeader('Content-Disposition', `attachment; filename="commande-${number}-${label}.${ext}"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(buffer);
+  });
   admin.patch('/orders/:id', async (req, res) => {
     const body = orderPatchSchema.parse(req.body);
     await updateOrderStatus(sql, req.params.id, body.status);

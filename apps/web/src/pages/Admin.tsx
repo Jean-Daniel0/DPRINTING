@@ -111,14 +111,26 @@ function OrderDetail({ id, onClose, onStatus }: { id: string; onClose: () => voi
                   );
                 })}
               </div>
+              {(order.sourceFiles[item.designId] ?? []).length ? (
+                <div className="mt-3 rounded-lg border border-ink-200 p-2">
+                  <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-400">Images d’origine du client</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(order.sourceFiles[item.designId] ?? []).map((file, i) => (
+                      <a key={file.assetId} href={`/api/admin/orders/${order.id}/file/${file.assetId}?nom=${encodeURIComponent(`original-${i + 1}`)}`} download className="inline-flex items-center gap-1 rounded-md border border-ink-200 bg-white px-2 py-1 text-[11px] font-semibold text-ink-700 hover:border-ink-950">
+                        <Download size={12} /> Image {i + 1}{file.width ? ` · ${file.width}×${file.height}` : ''}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
               <div className="mt-3 space-y-1.5">
                 {item.zones.map(zone => {
-                  const url = order.productionUrls[zone.productionAssetId];
+                  
                   return (
                     <div key={zone.zoneId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ink-200 bg-paper-deep/50 px-2.5 py-1.5 text-[11px]">
                       <span className="flex items-center gap-1.5 font-semibold"><FileImage size={13} className="text-ink-400" /> {zone.label}</span>
                       <span className="tabular-nums text-ink-500">{zone.widthMm} × {zone.heightMm} mm · {zone.dpi} DPI</span>
-                      {url ? <a href={url} target="_blank" rel="noreferrer" download className="inline-flex items-center gap-1 rounded-md border border-ink-200 bg-white px-2 py-1 font-semibold text-ink-700 hover:border-ink-950"><Download size={12} /> PNG</a> : <span className="text-danger">URL indisponible</span>}
+                      {zone.productionAssetId ? <a href={`/api/admin/orders/${order.id}/file/${zone.productionAssetId}?nom=${encodeURIComponent(`impression-${zone.zoneId}`)}`} download className="inline-flex items-center gap-1 rounded-md bg-ink-950 px-2.5 py-1.5 font-semibold text-paper"><Download size={12} /> Fichier d’impression</a> : <span className="text-danger">Fichier manquant</span>}
                     </div>
                   );
                 })}

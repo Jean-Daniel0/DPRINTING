@@ -470,6 +470,11 @@ try {
     assert.equal(detail.status, 200);
     assert.ok(detail.json.order.productionUrls[productionId].startsWith('http'));
     assert.ok(detail.json.order.items[0].previews[0].url.startsWith('http'));
+    const direct = await call(`/api/admin/orders/${orderId}/file/${productionId}?nom=impression-front`, { cookie });
+    assert.equal(direct.status, 200, 'téléchargement direct du fichier d’impression');
+    assert.equal((await call(`/api/admin/orders/${orderId}/file/${productionId}`)).status, 401, 'sans session administrateur : refusé');
+    assert.equal((await call(`/api/admin/orders/${orderId}/file/00000000-0000-4000-8000-000000000000`, { cookie })).status, 404, 'fichier étranger à la commande refusé');
+    assert.ok(Array.isArray(Object.values(detail.json.order.sourceFiles)[0]), 'images d’origine listées');
 
     const patch = await call(`/api/admin/orders/${orderId}`, { method: 'PATCH', cookie, csrf: true, body: { status: 'in_production' } });
     assert.equal(patch.status, 200);
@@ -557,7 +562,7 @@ try {
     const link = previewLink(config, prev.json.id);
     const pv = await fetch(link.replace(config.publicUrl, base));
     assert.equal(pv.status, 200); assert.match(pv.headers.get('content-type') ?? '', /^image\//);
-    assert.equal((await fetch(link.replace(config.publicUrl, base).replace(/sig=./, 'sig=0'))).status, 404);
+    assert.equal((await fetch(link.replace(config.publicUrl, base).replace(/sig=(.)/, (_m, c: string) => `sig=${c === '0' ? '1' : '0'}`))).status, 404);
     assert.equal((await fetch(`${base}/api/partner/preview/${prod.json.id}?exp=${Date.now() + 60_000}&sig=${'a'.repeat(64)}`)).status, 404);
     // Commande envoyée par Vendza : signature obligatoire, idempotente, fichiers pris sur le produit publié.
     const lid = ok.json.listing.id;
