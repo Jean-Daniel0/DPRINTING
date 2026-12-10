@@ -88,7 +88,7 @@ export function QuickBar(props: Props) {
           <Type size={17} className="shrink-0" /> <span className="sm:hidden">Texte</span><span className="hidden sm:inline">Ajouter un texte</span>
         </button>
         {props.onOpenLibrary ? (
-          <button type="button" onClick={props.onOpenLibrary} className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-ink-950 bg-white px-2 text-[12px] font-bold leading-tight sm:flex-none sm:px-4 sm:text-[13px]"><Library size={16} /> <span className="sm:hidden">Clipart</span><span className="hidden sm:inline">Bibliothèque</span></button>
+          <button type="button" onClick={props.onOpenLibrary} className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-ink-950 bg-white px-2 text-[12px] font-bold leading-tight sm:flex-none sm:px-4 sm:text-[13px]"><Library size={16} /> <span className="sm:hidden">Modèles</span><span className="hidden sm:inline">Bibliothèque</span></button>
         ) : null}
         {props.onOpenElements ? (
           <button type="button" onClick={props.onOpenElements} aria-label="Tous les éléments du design" title="Tous les éléments du design" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-ink-200 bg-white text-ink-700 transition active:scale-95 hover:border-ink-950 xl:hidden"><Layers size={18} /></button>

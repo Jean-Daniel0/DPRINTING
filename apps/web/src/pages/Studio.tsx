@@ -19,6 +19,7 @@ import { saveDraft } from '../lib/draft';
 import { QuickBar } from '../studio/QuickBar';
 import { TextEditor } from '../studio/TextEditor';
 import { LibraryModal } from '../studio/LibraryModal';
+import type { SloganTemplate } from '../studio/templates';
 import { loadFont, nearestWeight } from '../studio/fonts';
 import { navigate, Link } from '../lib/router';
 import { getAuth, loadAuth } from '../lib/auth';
@@ -393,6 +394,37 @@ export function Studio({ id }: { id: string }) {
     setSelectedId(layer.id);
   };
 
+  // Ajoute un modèle de slogan : plusieurs lignes empilées, centrées, mises à la bonne taille pour la zone.
+  const addTemplate = async (template: SloganTemplate) => {
+    if (!doc || !zone) return;
+    await Promise.all(template.lines.map(line => loadFont(line.font, line.weight, Boolean(line.italic))));
+    const ctx = probeContext();
+    const unit = 10;
+    const built = template.lines.map(line => {
+      const base: TextLayer = { ...makeText(line.text, 0, 0, unit * line.size, line.fill), fontFamily: line.font, fontWeight: line.weight, italic: Boolean(line.italic) };
+      const fit = ctx ? fitTextLayer(ctx, base, true) : { width: base.width, height: base.height };
+      return { ...base, width: fit.width + base.fontSize * 0.3, height: fit.height };
+    });
+    const widest = Math.max(...built.map(b => b.width));
+    const gap = (h: number) => h * 0.12;
+    const totalH = built.reduce((sum, b, i) => sum + b.height + (i ? gap(b.height) : 0), 0);
+    const scale = Math.min((zone.widthMm * 0.7) / widest, (zone.heightMm * 0.5) / totalH, 6);
+    let y = zone.heightMm / 2 - (totalH * scale) / 2;
+    let next = doc;
+    let lastId: string | null = null;
+    built.forEach((b, i) => {
+      const w = b.width * scale;
+      const h = b.height * scale;
+      if (i) y += gap(b.height) * scale;
+      const layer = constrainToZone({ ...b, fontSize: b.fontSize * scale, width: w, height: h, x: zone.widthMm / 2, y: y + h / 2 }, zone); // x et y désignent le centre du calque
+      y += h;
+      next = addLayer(next, zoneId, layer);
+      lastId = layer.id;
+    });
+    commit(next);
+    if (lastId) setSelectedId(lastId);
+  };
+
   const pickClipart = async (slug: string) => {
     const asset = await api.library.importClipart(slug);
     await addImageAsset(asset, asset.name);
@@ -432,7 +464,7 @@ export function Studio({ id }: { id: string }) {
     if (ctx) {
       const raw = fitTextLayer(ctx, next, true);
       const fit = { width: raw.width + next.fontSize * 0.3, height: raw.height };
-      next = { ...next, width: fit.width, height: fit.height, x: editedTextLayer.x + (editedTextLayer.width - fit.width) / 2, y: editedTextLayer.y + (editedTextLayer.height - fit.height) / 2 };
+      next = { ...next, width: fit.width, height: fit.height };
     }
     commit(updateLayer(doc, zoneId, editedTextLayer.id, constrainToZone(next, printZone)), key);
   };
@@ -838,7 +870,7 @@ export function Studio({ id }: { id: string }) {
         onCenter={centerSelected}
         onDuplicate={() => { if (selectedLayer) { const r = duplicateLayer(doc, zoneId, selectedLayer.id); commit(r.doc); if (r.newId) setSelectedId(r.newId); } }}
         onRemove={() => { if (selectedLayer) { commit(removeLayer(doc, zoneId, selectedLayer.id)); setSelectedId(null); } }}
-        onOpenLibrary={libraryOn ? () => setLibraryOpen(true) : undefined}
+        onOpenLibrary={() => setLibraryOpen(true)}
         onOpenElements={() => setLayersOpen(true)}
         onOpenSettings={() => setInspectorOpen(true)}
       />
@@ -917,7 +949,7 @@ export function Studio({ id }: { id: string }) {
         {inspectorPanel}
       </Modal>
 
-      <LibraryModal open={libraryOpen} onClose={() => setLibraryOpen(false)} onPick={pickClipart} />
+      <LibraryModal open={libraryOpen} onClose={() => setLibraryOpen(false)} onPick={pickClipart} clipartOn={libraryOn} onPickTemplate={addTemplate} />
       <TextEditor
         layer={editedTextLayer}
         onClose={() => setTextEditId(null)}

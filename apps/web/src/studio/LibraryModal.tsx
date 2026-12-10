@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Loader2, Search } from 'lucide-react';
 import { Modal, Notice, cn } from '../components/ui';
 import { api } from '../lib/api';
+import { SLOGAN_TEMPLATES, TEMPLATE_GROUPS, type SloganTemplate } from './templates';
+import './fonts';
 
 type Item = { slug: string; title: string; thumb: string };
 
@@ -12,10 +14,12 @@ const QUICK: [string, string][] = [
   ['Croix', 'cross'], ['Palmier', 'palm tree'], ['Soleil', 'sun'], ['Papillon', 'butterfly'], ['Lion', 'lion'],
 ];
 
-type Props = { open: boolean; onClose: () => void; onPick: (slug: string) => Promise<void> };
+type Props = { open: boolean; onClose: () => void; onPick: (slug: string) => Promise<void>; clipartOn: boolean; onPickTemplate: (template: SloganTemplate) => Promise<void> };
 
 /** Bibliothèque de cliparts libres de droits (domaine public) : recherche, puis un toucher pour ajouter au design. */
-export function LibraryModal({ open, onClose, onPick }: Props) {
+export function LibraryModal({ open, onClose, onPick, clipartOn, onPickTemplate }: Props) {
+  const [tab, setTab] = useState<'slogans' | 'cliparts'>('slogans');
+  const [busyTpl, setBusyTpl] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<Item[]>([]);
@@ -27,7 +31,7 @@ export function LibraryModal({ open, onClose, onPick }: Props) {
   const seq = useRef(0);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !clipartOn || tab !== 'cliparts') return;
     const my = ++seq.current;
     setLoading(true); setError(null);
     api.library.search(query, page)
@@ -38,7 +42,7 @@ export function LibraryModal({ open, onClose, onPick }: Props) {
       })
       .catch((err: Error) => { if (my === seq.current) setError(err.message); })
       .finally(() => { if (my === seq.current) setLoading(false); });
-  }, [open, query, page]);
+  }, [open, clipartOn, tab, query, page]);
 
   const search = (value: string) => { setItems([]); setPage(1); setQuery(value.trim()); };
   const pick = async (slug: string) => {
@@ -48,8 +52,44 @@ export function LibraryModal({ open, onClose, onPick }: Props) {
     finally { setBusySlug(null); }
   };
 
+  const pickTemplate = async (template: SloganTemplate) => {
+    setBusyTpl(template.id); setError(null);
+    try { await onPickTemplate(template); onClose(); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Ajout impossible.'); }
+    finally { setBusyTpl(null); }
+  };
+
   return (
     <Modal open={open} onClose={onClose} title="Bibliothèque de designs">
+      {clipartOn ? (
+        <div className="mb-3 grid grid-cols-2 gap-1 rounded-2xl bg-paper-deep p-1">
+          {([['slogans', 'Modèles de textes'], ['cliparts', 'Cliparts']] as const).map(([id, label]) => (
+            <button key={id} type="button" onClick={() => setTab(id)} className={cn('min-h-10 rounded-xl text-sm font-semibold', tab === id ? 'bg-white shadow-sm' : 'text-ink-500')}>{label}</button>
+          ))}
+        </div>
+      ) : null}
+      {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
+      {tab === 'slogans' || !clipartOn ? (
+        <div className="max-h-[62dvh] space-y-4 overflow-y-auto pr-1">
+          <p className="text-[11px] text-ink-400">Touchez un modèle : il s’ajoute au design, et vous pouvez ensuite changer les mots, la police et la couleur.</p>
+          {TEMPLATE_GROUPS.map(group => (
+            <div key={group}>
+              <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-400">{group}</p>
+              <div className="grid grid-cols-2 gap-2">
+                {SLOGAN_TEMPLATES.filter(tpl => tpl.group === group).map(tpl => (
+                  <button key={tpl.id} type="button" disabled={busyTpl !== null} onClick={() => void pickTemplate(tpl)} className="relative flex min-h-[104px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-ink-200 bg-white px-2 py-3 transition hover:border-ink-950 disabled:opacity-60">
+                    {tpl.lines.map((line, i) => (
+                      <span key={i} className="block max-w-full truncate text-center leading-[1.05]" style={{ fontFamily: `"${line.font}", Inter, sans-serif`, fontWeight: line.weight, fontStyle: line.italic ? 'italic' : 'normal', color: line.fill, fontSize: `${Math.round(line.size * 17)}px` }}>{line.text}</span>
+                    ))}
+                    {busyTpl === tpl.id ? <span className="absolute inset-0 grid place-items-center bg-white/70"><Loader2 size={20} className="animate-spin" /></span> : null}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <>
       <form onSubmit={event => { event.preventDefault(); search(text); }} className="flex gap-2">
         <input
           value={text}
@@ -67,8 +107,6 @@ export function LibraryModal({ open, onClose, onPick }: Props) {
       </div>
       <p className="mt-2 text-[11px] text-ink-400">Designs libres de droits (domaine public) : utilisables et vendables sans citer l’auteur. Le catalogue est en anglais.</p>
 
-      {error ? <div className="mt-3"><Notice tone="danger">{error}</Notice></div> : null}
-
       <div className="mt-3 grid max-h-[52dvh] grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
         {items.map(item => (
           <button key={item.slug} type="button" disabled={busySlug !== null} onClick={() => void pick(item.slug)} title={item.title} className="relative aspect-square overflow-hidden rounded-2xl border border-ink-200 bg-[repeating-conic-gradient(#f1efe9_0%_25%,#fff_0%_50%)] [background-size:16px_16px] p-1.5 transition hover:border-ink-950 disabled:opacity-60">
@@ -80,6 +118,8 @@ export function LibraryModal({ open, onClose, onPick }: Props) {
       {loading ? <p className="mt-3 flex items-center justify-center gap-2 text-xs text-ink-500"><Loader2 size={14} className="animate-spin" /> Chargement…</p> : null}
       {!loading && !error && items.length === 0 ? <p className="mt-3 text-center text-xs text-ink-500">Aucun résultat. Essayez un autre mot, de préférence en anglais.</p> : null}
       {more && !loading ? <button type="button" onClick={() => setPage(p => p + 1)} className="mt-3 min-h-10 w-full rounded-2xl border border-ink-200 text-sm font-semibold">Voir plus</button> : null}
+        </>
+      )}
     </Modal>
   );
 }
