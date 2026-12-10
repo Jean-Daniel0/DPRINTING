@@ -113,8 +113,9 @@ export function withPngDpi(input: Uint8Array, dpi: number): Uint8Array {
     const len = view.getUint32(p);
     const type = String.fromCharCode(input[p + 4], input[p + 5], input[p + 6], input[p + 7]);
     const total = 12 + len;
+    // La résolution (pHYs) doit précéder les données de l'image (IDAT) : sinon le fichier est invalide et s'ouvre vide.
+    if (!inserted && type !== 'IHDR' && type !== 'pHYs') { out.push(chunk('pHYs', phys)); inserted = true; }
     if (type !== 'pHYs') out.push(input.subarray(p, p + total));
-    if (!inserted && type !== 'IHDR') { out.push(chunk('pHYs', phys)); inserted = true; }
     p += total;
     if (type === 'IEND') break;
   }

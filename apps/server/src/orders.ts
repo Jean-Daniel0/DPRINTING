@@ -9,6 +9,7 @@ import { newId, type Sql } from './db';
 import { badRequest, notFound } from './errors';
 import { assertBelongsToDesign, assetUrl, getAsset, type AssetRow } from './assets';
 import { getProduct } from './products';
+import { withPngDpi } from './png';
 import type { Storage } from './storage';
 
 type OrderRow = {
@@ -234,7 +235,10 @@ export async function adminOrderFile(sql: Sql, storage: Storage, orderId: string
   }
   if (!allowed.has(assetId)) throw notFound('Fichier introuvable pour cette commande.');
   const asset = await getAsset(sql, assetId);
-  return { asset, buffer: await storage.get(asset.storage_key), number: detail.number };
+  const raw = await storage.get(asset.storage_key);
+  // Répare à la volée les anciens fichiers d'impression dont la résolution était mal placée (ils s'ouvraient vides).
+  const buffer = asset.kind === 'production' && asset.mime === 'image/png' ? withPngDpi(raw, asset.dpi ?? 300) : raw;
+  return { asset, buffer, number: detail.number };
 }
 
 export async function adminGetOrder(sql: Sql, storage: Storage, id: string): Promise<OrderRecord & { productionUrls: Record<string, string>; sourceFiles: Record<string, OrderSourceFile[]> }> {

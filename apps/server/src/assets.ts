@@ -2,7 +2,7 @@ import { productionPixels } from '@dprinting/core';
 import type { AppConfig } from './config';
 import { newId, sha256, type Sql } from './db';
 import { badRequest, notFound } from './errors';
-import { assertProductionPng, checksum, inspectImage } from './png';
+import { assertProductionPng, checksum, inspectImage, withPngDpi } from './png';
 import { storageKey, type Storage } from './storage';
 
 export type AssetKind = 'source' | 'preview' | 'production';
@@ -81,7 +81,7 @@ export async function createAsset(sql: Sql, storage: Storage, config: AppConfig,
   }
   const info = assertProductionPng(buffer, { ...px, dpi: input.dpi });
   return persist(sql, storage, {
-    kind, buffer, mime: 'image/png', width: info.width, height: info.height, dpi: input.dpi,
+    kind, buffer: withPngDpi(buffer, input.dpi), mime: 'image/png', width: info.width, height: info.height, dpi: input.dpi,
     designId: input.designId,
     meta: { zoneId: input.zoneId, widthMm: input.widthMm, heightMm: input.heightMm, dpi: input.dpi },
   });
