@@ -73,6 +73,7 @@ export const api = {
   library: {
     status: () => request<{ enabled: boolean }>('/api/library/status'),
     search: (q: string, page: number) => request<{ items: { slug: string; title: string; thumb: string }[]; page: number; hasMore: boolean }>(`/api/library/search?q=${encodeURIComponent(q)}&page=${page}`),
+    suggestions: () => request<{ sections: { label: string; q: string; items: { slug: string; title: string; thumb: string }[] }[] }>('/api/library/suggestions'),
     importClipart: (slug: string) => request<{ id: string; url: string; name: string; width: number; height: number }>('/api/library/import', json({ slug })),
   },
   saveDesign: (productId: string, document: DesignDocument) =>

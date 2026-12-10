@@ -13,6 +13,12 @@ import { badRequest, HttpError } from './errors';
  */
 const API = 'https://clipart.free/api/clipart';
 const SEARCH_TTL_MS = 10 * 60_000;
+const SUGGESTIONS_TTL_MS = 6 * 3600_000;
+// [titre affiché, mot cherché dans le catalogue (en anglais)]
+const SUGGESTION_TOPICS: [string, string][] = [
+  ['Streetwear', 'streetwear'], ['Graffiti', 'graffiti'], ['Hip-hop', 'hip hop'], ['Sneakers', 'sneakers'],
+  ['Cool et animaux', 'cool animal'], ['Tropical', 'tropical'], ['Crâne', 'skull'], ['Lion', 'lion'],
+];
 
 type Json = Record<string, unknown>;
 export type LibraryItem = { slug: string; title: string; thumb: string };
@@ -70,15 +76,11 @@ export function registerClipart(app: Express, config: AppConfig, sql: Sql, stora
 
   app.get('/api/library/status', (_req, res) => { res.json({ enabled: Boolean(key) }); });
 
-  app.get('/api/library/search', rateLimit(90, 60_000), async (req, res) => {
-    needKey();
-    const q = String(req.query.q ?? '').trim().slice(0, 60);
-    const category = /^[a-z0-9-]{1,40}$/.test(String(req.query.category ?? '')) ? String(req.query.category) : '';
-    const page = Math.min(Math.max(Number(req.query.page) || 1, 1), 50);
+  type Page = { items: LibraryItem[]; page: number; hasMore: boolean };
+  const searchItems = async (q: string, category: string, page: number): Promise<Page> => {
     const cacheKey = `${q.toLowerCase()}|${category}|${page}`;
     const hit = searches.get(cacheKey);
-    if (hit && Date.now() - hit.at < SEARCH_TTL_MS) { res.json(hit.body); return; }
-
+    if (hit && Date.now() - hit.at < SEARCH_TTL_MS) return hit.body;
     const data = await call('/search', { q, category, license: 'cc0', page: String(page) });
     const results = Array.isArray(data.results) ? data.results : [];
     const items: LibraryItem[] = [];
@@ -95,8 +97,33 @@ export function registerClipart(app: Express, config: AppConfig, sql: Sql, stora
     const body = { items, page, hasMore: results.length >= 30 };
     searches.set(cacheKey, { at: Date.now(), body });
     if (searches.size > 300) for (const k of [...searches.keys()].slice(0, 150)) searches.delete(k);
+    return body;
+  };
+
+  app.get('/api/library/search', rateLimit(90, 60_000), async (req, res) => {
+    needKey();
+    const q = String(req.query.q ?? '').trim().slice(0, 60);
+    const category = /^[a-z0-9-]{1,40}$/.test(String(req.query.category ?? '')) ? String(req.query.category) : '';
+    const page = Math.min(Math.max(Number(req.query.page) || 1, 1), 50);
     res.setHeader('Cache-Control', 'private, max-age=300');
-    res.json(body);
+    res.json(await searchItems(q, category, page));
+  });
+
+  // Suggestions : les styles qui plaisent aux jeunes, mis en avant (résultats gardés en mémoire pour économiser les appels).
+  let suggestions: { at: number; sections: { label: string; q: string; items: LibraryItem[] }[] } | null = null;
+  app.get('/api/library/suggestions', rateLimit(30, 60_000), async (_req, res) => {
+    needKey();
+    if (!suggestions || Date.now() - suggestions.at > SUGGESTIONS_TTL_MS) {
+      const sections = await Promise.all(SUGGESTION_TOPICS.map(async ([label, q]) => {
+        const page = await searchItems(q, '', 1).catch(() => null);
+        return { label, q, items: (page?.items ?? []).slice(0, 8) };
+      }));
+      const filled = sections.filter(s => s.items.length);
+      if (filled.length) suggestions = { at: Date.now(), sections: filled };
+      else { res.json({ sections: [] }); return; }
+    }
+    res.setHeader('Cache-Control', 'private, max-age=600');
+    res.json({ sections: suggestions.sections });
   });
 
   // Vignettes servies par notre domaine (la politique de sécurité du site n'autorise pas d'images externes).

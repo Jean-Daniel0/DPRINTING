@@ -18,7 +18,8 @@ type Props = { open: boolean; onClose: () => void; onPick: (slug: string) => Pro
 
 /** Bibliothèque de cliparts libres de droits (domaine public) : recherche, puis un toucher pour ajouter au design. */
 export function LibraryModal({ open, onClose, onPick, clipartOn, onPickTemplate }: Props) {
-  const [tab, setTab] = useState<'slogans' | 'cliparts'>('slogans');
+  const [tab, setTab] = useState<'suggestions' | 'slogans' | 'cliparts'>('suggestions');
+  const [sections, setSections] = useState<{ label: string; q: string; items: Item[] }[] | null>(null);
   const [busyTpl, setBusyTpl] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
@@ -44,6 +45,17 @@ export function LibraryModal({ open, onClose, onPick, clipartOn, onPickTemplate 
       .finally(() => { if (my === seq.current) setLoading(false); });
   }, [open, clipartOn, tab, query, page]);
 
+  useEffect(() => {
+    if (!open || !clipartOn || tab !== 'suggestions' || sections) return;
+    let alive = true;
+    setLoading(true); setError(null);
+    api.library.suggestions()
+      .then(res => { if (alive) setSections(res.sections); })
+      .catch((err: Error) => { if (alive) { setError(err.message); setSections([]); } })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [open, clipartOn, tab, sections]);
+
   const search = (value: string) => { setItems([]); setPage(1); setQuery(value.trim()); };
   const pick = async (slug: string) => {
     setBusySlug(slug); setError(null);
@@ -62,14 +74,37 @@ export function LibraryModal({ open, onClose, onPick, clipartOn, onPickTemplate 
   return (
     <Modal open={open} onClose={onClose} title="Bibliothèque de designs">
       {clipartOn ? (
-        <div className="mb-3 grid grid-cols-2 gap-1 rounded-2xl bg-paper-deep p-1">
-          {([['slogans', 'Modèles de textes'], ['cliparts', 'Cliparts']] as const).map(([id, label]) => (
+        <div className="mb-3 grid grid-cols-3 gap-1 rounded-2xl bg-paper-deep p-1">
+          {([['suggestions', 'Suggestions'], ['slogans', 'Textes'], ['cliparts', 'Cliparts']] as const).map(([id, label]) => (
             <button key={id} type="button" onClick={() => setTab(id)} className={cn('min-h-10 rounded-xl text-sm font-semibold', tab === id ? 'bg-white shadow-sm' : 'text-ink-500')}>{label}</button>
           ))}
         </div>
       ) : null}
       {error ? <div className="mb-3"><Notice tone="danger">{error}</Notice></div> : null}
-      {tab === 'slogans' || !clipartOn ? (
+      {clipartOn && tab === 'suggestions' ? (
+        <div className="max-h-[62dvh] space-y-4 overflow-y-auto pr-1">
+          <p className="text-[11px] text-ink-400">Les styles du moment, choisis pour vous. Touchez un design pour l’ajouter.</p>
+          {loading && !sections ? <p className="flex items-center justify-center gap-2 py-6 text-xs text-ink-500"><Loader2 size={14} className="animate-spin" /> Chargement…</p> : null}
+          {sections?.map(section => (
+            <div key={section.q}>
+              <div className="mb-1.5 flex items-center justify-between">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">{section.label}</p>
+                <button type="button" onClick={() => { setText(section.q); setTab('cliparts'); search(section.q); }} className="text-[11px] font-semibold text-cobalt">Voir tout</button>
+              </div>
+              <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                {section.items.map(item => (
+                  <button key={item.slug} type="button" disabled={busySlug !== null} onClick={() => void pick(item.slug)} title={item.title} className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-ink-200 bg-[repeating-conic-gradient(#f1efe9_0%_25%,#fff_0%_50%)] [background-size:16px_16px] p-1.5 hover:border-ink-950 disabled:opacity-60">
+                    <img src={item.thumb} alt={item.title} loading="lazy" className="h-full w-full object-contain" />
+                    {busySlug === item.slug ? <span className="absolute inset-0 grid place-items-center bg-white/70"><Loader2 size={18} className="animate-spin" /></span> : null}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+          {sections && sections.length === 0 && !loading ? <p className="py-4 text-center text-xs text-ink-500">Pas de suggestions pour le moment. Essayez l’onglet Cliparts.</p> : null}
+        </div>
+      ) : null}
+      {tab === 'slogans' || (!clipartOn && tab !== 'cliparts') ? (
         <div className="max-h-[62dvh] space-y-4 overflow-y-auto pr-1">
           <p className="text-[11px] text-ink-400">Touchez un modèle : il s’ajoute au design, et vous pouvez ensuite changer les mots, la police et la couleur.</p>
           {TEMPLATE_GROUPS.map(group => (
@@ -88,7 +123,8 @@ export function LibraryModal({ open, onClose, onPick, clipartOn, onPickTemplate 
             </div>
           ))}
         </div>
-      ) : (
+      ) : null}
+      {clipartOn && tab === 'cliparts' ? (
         <>
       <form onSubmit={event => { event.preventDefault(); search(text); }} className="flex gap-2">
         <input
@@ -119,7 +155,7 @@ export function LibraryModal({ open, onClose, onPick, clipartOn, onPickTemplate 
       {!loading && !error && items.length === 0 ? <p className="mt-3 text-center text-xs text-ink-500">Aucun résultat. Essayez un autre mot, de préférence en anglais.</p> : null}
       {more && !loading ? <button type="button" onClick={() => setPage(p => p + 1)} className="mt-3 min-h-10 w-full rounded-2xl border border-ink-200 text-sm font-semibold">Voir plus</button> : null}
         </>
-      )}
+      ) : null}
     </Modal>
   );
 }

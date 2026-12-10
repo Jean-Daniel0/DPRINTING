@@ -321,6 +321,9 @@ try {
       assert.equal(found.json.items[0].slug, 'coeur-rouge-1');
       assert.ok(found.json.items[0].thumb.startsWith('/api/library/'), 'la vignette passe par notre serveur');
       assert.ok(seen.some(u => u.includes('license=cc0') && u.includes('key=***')), 'recherche limitée au domaine public, clé côté serveur');
+      const sugg = await call('/api/library/suggestions');
+      assert.equal(sugg.status, 200);
+      assert.ok(sugg.json.sections.length >= 1 && sugg.json.sections[0].items[0].slug === 'coeur-rouge-1', 'suggestions mises en avant');
       const thumb = await call(found.json.items[0].thumb);
       assert.equal(thumb.status, 200);
       const imp = await call('/api/library/import', { method: 'POST', csrf: true, body: { slug: 'coeur-rouge-1' } });
