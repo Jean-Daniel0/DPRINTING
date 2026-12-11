@@ -1,3 +1,4 @@
+import { licensesForDocument } from './market';
 import { z } from 'zod';
 import type { Express, NextFunction, Request, Response } from 'express';
 import { PRINT_METHODS, printedZones, quote, validateDesign, type DesignDocument } from '@dprinting/core';
@@ -61,13 +62,14 @@ export function registerVendorListings(app: Express, config: AppConfig, sql: Sql
     if (!zones.length) throw badRequest('NO_PRINT', 'Le design ne contient aucun élément imprimable.');
     if (body.sizeIds.some(id => !product.sizes.includes(id))) throw badRequest('SIZE', 'Taille inconnue.');
     if (product.sizes.length && !body.sizeIds.length) throw badRequest('SIZE', 'Choisissez au moins une taille.');
+    const licenses = (await licensesForDocument(sql, check.document)).map(l => ({ label: l.designerName, unitCents: l.unitCents }));
     // Le coût retenu est celui de la taille la plus chère proposée : le prix minimum couvre tous les cas.
     let unit = 0;
     for (const sizeId of (body.sizeIds.length ? body.sizeIds : [null])) {
       const q = quote({
         product, printMethod: body.printMethod as never, material: body.material as never,
         variants: [{ colorId: body.previewColorId, sizeId, quantity: Math.max(1, product.pricing?.minQty ?? 1) }],
-        zones: zones.map(z => ({ zoneId: z.zoneId, widthMm: z.widthMm, heightMm: z.heightMm })),
+        zones: zones.map(z => ({ zoneId: z.zoneId, widthMm: z.widthMm, heightMm: z.heightMm })), licenses,
       });
       unit = Math.max(unit, q.unitPriceCents);
     }

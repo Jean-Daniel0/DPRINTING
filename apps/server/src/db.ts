@@ -93,6 +93,53 @@ create table if not exists customers (
 
 alter table orders add column if not exists customer_id uuid references customers(id) on delete set null;
 create index if not exists orders_customer_idx on orders(customer_id, created_at desc);
+
+-- Boutique de designs : des designers vendent leurs créations, la plateforme garde une commission.
+create table if not exists designers (
+  customer_id uuid primary key references customers(id) on delete cascade,
+  display_name text not null,
+  payout_phone text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists market_designs (
+  id uuid primary key,
+  designer_id uuid not null references designers(customer_id) on delete cascade,
+  title text not null,
+  tags text not null default '',
+  price_cents integer not null check (price_cents > 0),
+  source_asset_id uuid not null references assets(id),
+  preview_asset_id uuid not null references assets(id),
+  status text not null default 'pending',
+  reject_reason text,
+  created_at timestamptz not null default now(),
+  reviewed_at timestamptz
+);
+create index if not exists market_designs_status_idx on market_designs(status, created_at desc);
+create index if not exists market_designs_designer_idx on market_designs(designer_id);
+
+-- Une ligne par design vendu : la part du designer et la commission sont figées au moment de la commande.
+create table if not exists design_royalties (
+  id uuid primary key,
+  order_id uuid not null references orders(id) on delete cascade,
+  market_design_id uuid not null references market_designs(id),
+  designer_id uuid not null references designers(customer_id),
+  quantity integer not null,
+  gross_cents integer not null,
+  designer_cents integer not null,
+  platform_cents integer not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists design_royalties_designer_idx on design_royalties(designer_id);
+create index if not exists design_royalties_order_idx on design_royalties(order_id);
+
+create table if not exists designer_payouts (
+  id uuid primary key,
+  designer_id uuid not null references designers(customer_id),
+  amount_cents integer not null check (amount_cents > 0),
+  note text not null default '',
+  created_at timestamptz not null default now()
+);
 `;
 
 export async function openDatabase(config: AppConfig): Promise<Sql> {

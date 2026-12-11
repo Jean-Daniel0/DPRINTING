@@ -41,6 +41,8 @@ export type QuoteRequest = {
   material: MaterialId;
   variants: QuoteVariant[];
   zones: QuoteZone[];
+  /** Droits d'auteur de designs vendus par des designers : un montant par unité imprimée, jamais remisé. */
+  licenses?: { label: string; unitCents: number }[];
 };
 
 export type VariantQuote = QuoteVariant & {
@@ -57,6 +59,8 @@ export type QuoteResult = {
   unitBaseCents: number;
   printCentsPerUnit: number;
   unitPriceCents: number;
+  licenseCentsPerUnit: number;
+  licenseTotalCents: number;
   setupCents: number;
   subtotalCents: number;
   discountPct: number;
@@ -105,6 +109,8 @@ const clampInt = (v: number): number => Math.max(0, Math.round(v));
  */
 export function quote(req: QuoteRequest): QuoteResult {
   const { product, printMethod, material, variants, zones } = req;
+  const licenses = (req.licenses ?? []).filter(l => Number.isInteger(l.unitCents) && l.unitCents > 0);
+  const licenseCentsPerUnit = licenses.reduce((sum, l) => sum + l.unitCents, 0);
   const rules = product.pricing;
   if (!rules) throw new PricingError('METHOD_NOT_PRICED', 'Ce produit ne possède pas de grille tarifaire.');
   if (!product.methods.includes(printMethod)) {
@@ -179,7 +185,7 @@ export function quote(req: QuoteRequest): QuoteResult {
     const sizeExtra = v.sizeId ? rules.sizeSurchargeCents[v.sizeId] ?? 0 : 0;
     const colorExtra = rules.colorSurchargeCents[v.colorId] ?? 0;
     const unitBase = rules.basePriceCents + sizeExtra + colorExtra;
-    const unit = unitBase + printCentsPerUnit;
+    const unit = unitBase + printCentsPerUnit + licenseCentsPerUnit;
     return { ...v, unitPriceCents: unit, lineTotalCents: unit * v.quantity };
   });
 
@@ -187,16 +193,18 @@ export function quote(req: QuoteRequest): QuoteResult {
   const setupCents = method.setupCents;
   const subtotalCents = baseTotal + setupCents;
   const discountPct = discountPctFor(rules.tiers, quantity);
-  const discountCents = clampInt((baseTotal * discountPct) / 100);
+  const licenseTotalCents = licenseCentsPerUnit * quantity;
+  const discountCents = clampInt(((baseTotal - licenseTotalCents) * discountPct) / 100);
   const totalCents = subtotalCents - discountCents;
 
   // Base « à partir de » : la variante la moins chère, hors mise en route et remise.
   const unitBaseCents = Math.min(...variantQuotes.map(v => v.unitPriceCents));
 
   const breakdown: QuoteBreakdownLine[] = [
-    { label: `Produit (${quantity} unité${quantity > 1 ? 's' : ''})`, amountCents: baseTotal - printCentsPerUnit * quantity },
+    { label: `Produit (${quantity} unité${quantity > 1 ? 's' : ''})`, amountCents: baseTotal - (printCentsPerUnit + licenseCentsPerUnit) * quantity },
     { label: `Impression ${zoneNames.join(' + ')}`, amountCents: printCentsPerUnit * quantity },
   ];
+  for (const l of licenses) breakdown.push({ label: `Design de ${l.label}`, amountCents: l.unitCents * quantity });
   if (setupCents) breakdown.push({ label: "Frais de mise en route", amountCents: setupCents });
   if (discountCents) breakdown.push({ label: `Remise quantité −${discountPct} %`, amountCents: -discountCents });
 
@@ -210,6 +218,8 @@ export function quote(req: QuoteRequest): QuoteResult {
     unitBaseCents,
     printCentsPerUnit,
     unitPriceCents: unitBaseCents,
+    licenseCentsPerUnit,
+    licenseTotalCents,
     setupCents,
     subtotalCents,
     discountPct,

@@ -22,6 +22,8 @@ export const quotePayloadSchema = z.object({
     widthMm: z.number().finite().positive().max(2000),
     heightMm: z.number().finite().positive().max(2000),
   }).strict()).min(1).max(6),
+  /** Fichiers images du design : sert à ajouter le prix des designs de la boutique au devis. */
+  assetIds: z.array(z.string().uuid()).max(60).optional(),
 }).strict();
 
 export const designPayloadSchema = z.object({

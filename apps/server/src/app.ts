@@ -18,6 +18,7 @@ import { registerPartnerOrders } from './partnerOrders';
 import { registerPartnerPreview } from './vendzaPublish';
 import { assetUrl, createAsset, sourceUrls } from './assets';
 import { registerClipart } from './clipart';
+import { registerMarket, licensesForAssets } from './market';
 import { newId, type Sql } from './db';
 import { badRequest, errorHandler, HttpError, notFound } from './errors';
 import { adminGetOrder, adminListOrders, adminOrderFile, createOrder, getOrderForCustomer, orderStats, updateOrderStatus } from './orders';
@@ -83,13 +84,14 @@ export function buildApp({ config, sql, storage }: Deps): Express {
   app.post('/api/quotes', rateLimit(180, 60_000), async (req, res) => {
     const body = quotePayloadSchema.parse(req.body) as QuotePayload;
     const product = await getProduct(sql, body.productId);
-    const result = quoteFor(product, body);
+    const licenses = await licensesForAssets(sql, Array.isArray((req.body as { assetIds?: unknown }).assetIds) ? ((req.body as { assetIds: unknown[] }).assetIds.map(String).slice(0, 60)) : []);
+    const result = quoteFor(product, body, licenses.map(l => ({ label: l.designerName, unitCents: l.unitCents })));
     res.json(result);
   });
 
-  function quoteFor(product: ProductDef, body: QuotePayload) {
+  function quoteFor(product: ProductDef, body: QuotePayload, licenses: { label: string; unitCents: number }[] = []) {
     const result = quote({
-      product, printMethod: body.printMethod, material: body.material, variants: body.variants, zones: body.zones,
+      product, printMethod: body.printMethod, material: body.material, variants: body.variants, zones: body.zones, licenses,
     });
     return {
       ...result,
@@ -333,6 +335,7 @@ export function buildApp({ config, sql, storage }: Deps): Express {
     res.json({ ok: true });
   });
   admin.get('/stats', async (_req, res) => { res.json(await orderStats(sql)); });
+  registerMarket(app, admin, config, sql, storage, csrf, rateLimit, customerAuth);
   app.use('/api/admin', admin);
 
   registerVendza(app, config);

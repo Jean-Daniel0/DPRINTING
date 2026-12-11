@@ -1,3 +1,4 @@
+import { licensesForDocument, recordRoyalties } from './market';
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import type { Express, Request, Response } from 'express';
@@ -36,7 +37,7 @@ export function verifyPartnerSignature(secret: string, ts: string, body: string,
 }
 
 /** Vendza envoie ici une commande déjà payée. Le design, les aperçus et les fichiers d'impression viennent du produit publié, jamais du message. */
-export async function createPartnerOrder(sql: Sql, input: z.infer<typeof partnerOrderSchema>): Promise<{ id: string; number: number; duplicate: boolean }> {
+export async function createPartnerOrder(sql: Sql, config: AppConfig, input: z.infer<typeof partnerOrderSchema>): Promise<{ id: string; number: number; duplicate: boolean }> {
   const dup = await sql.query<{ id: string; number: string | number }>(`select id, number from orders where customer->'partner'->>'orderId' = $1`, [input.orderId]);
   if (dup.rows[0]) return { id: dup.rows[0].id, number: Number(dup.rows[0].number), duplicate: true };
 
@@ -53,7 +54,9 @@ export async function createPartnerOrder(sql: Sql, input: z.infer<typeof partner
   const sizeId = input.sizeId ?? null;
   if (sizeId && !product.sizes.includes(sizeId)) throw badRequest('SIZE', 'Taille inconnue.');
   const variants = [{ colorId: listing.item.previewColorId, sizeId, quantity: input.quantity }];
+  const licenses = await licensesForDocument(sql, check.document);
   const pricing = quote({
+    licenses: licenses.map(l => ({ label: l.designerName, unitCents: l.unitCents })),
     product, printMethod: listing.item.printMethod as never, material: listing.item.material as never, variants,
     zones: zones.map(z => ({ zoneId: z.zoneId, widthMm: z.widthMm, heightMm: z.heightMm })),
   });
@@ -81,6 +84,7 @@ export async function createPartnerOrder(sql: Sql, input: z.infer<typeof partner
     `insert into orders (id, status, email, customer, items, totals, access_token_hash) values ($1,'confirmed',$2,$3::jsonb,$4::jsonb,$5::jsonb,$6) returning number`,
     [id, customer.email, JSON.stringify(customer), JSON.stringify([item]), JSON.stringify(totals), crypto.randomBytes(24).toString('hex')],
   );
+  await recordRoyalties(sql, config, id, licenses.map(license => ({ license, quantity: pricing.quantity })));
   return { id, number: Number(ins.rows[0].number), duplicate: false };
 }
 
@@ -91,7 +95,7 @@ export function registerPartnerOrders(app: Express, config: AppConfig, sql: Sql)
     const ok = verifyPartnerSignature(config.vendza.clientSecret, String(req.headers['x-vendza-timestamp'] || ''), JSON.stringify(req.body ?? {}), String(req.headers['x-vendza-signature'] || ''));
     if (!ok) { res.status(401).json({ error: 'Signature invalide.' }); return; }
     const input = partnerOrderSchema.parse(req.body);
-    const out = await createPartnerOrder(sql, input);
+    const out = await createPartnerOrder(sql, config, input);
     res.status(out.duplicate ? 200 : 201).json({ orderId: out.id, number: out.number, duplicate: out.duplicate });
   });
 }

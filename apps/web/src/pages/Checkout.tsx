@@ -80,6 +80,7 @@ export function Checkout() {
       material: draft.material,
       variants: draft.variants,
       zones: draft.zones.map(z => ({ zoneId: z.zoneId, widthMm: z.widthMm, heightMm: z.heightMm })),
+      assetIds: draft.assetIds,
     })
       .then(result => { if (alive) setQuote(result); })
       .catch((err: Error) => { if (alive) { setQuote(null); setQuoteError(err.message); } })

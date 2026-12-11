@@ -509,6 +509,81 @@ try {
     assert.equal(r.status, 400); assert.equal(r.json.error.code, 'ZONE_TOO_WIDE');
   });
 
+  await t('boutique de designs : dépôt, validation, prix ajouté, part du designer et commission', async () => {
+    // un second compte devient designer
+    const reg = await call('/api/account/register', { method: 'POST', csrf: true, body: { name: 'Jean Designer', email: 'designer@example.com', password: 'design-2026-ok' } });
+    const dcookie = cookieOf(reg);
+    assert.equal((await call('/api/designer/designs', { method: 'POST', csrf: true, cookie: dcookie, body: {} })).status, 403, 'profil requis');
+    assert.equal((await call('/api/designer/me', { method: 'PUT', csrf: true, cookie: dcookie, body: { displayName: 'J', payoutPhone: '1' } })).status, 400);
+    assert.equal((await call('/api/designer/me', { method: 'PUT', csrf: true, cookie: dcookie, body: { displayName: 'Jean Art', payoutPhone: '+509 3700 0000' } })).status, 200);
+
+    const full = await upload({ kind: 'source' }, png(900, 900));
+    const thumb = await upload({ kind: 'source' }, png(300, 300));
+    const tooSmall = await upload({ kind: 'source' }, png(200, 200));
+    const dep = (over: Json = {}) => call('/api/designer/designs', { method: 'POST', csrf: true, cookie: dcookie, body: { title: 'Lion royal', tags: 'lion, haiti', priceHtg: 200, assetId: full.json.id, previewAssetId: thumb.json.id, ...over } });
+    assert.equal((await dep({ priceHtg: 5 })).status, 400, 'prix trop bas');
+    assert.equal((await dep({ priceHtg: 99999 })).status, 400, 'prix trop haut');
+    assert.equal((await dep({ assetId: tooSmall.json.id })).status, 400, 'fichier trop petit');
+    const created = await dep();
+    assert.equal(created.status, 201, JSON.stringify(created.json));
+    const marketId = created.json.id;
+    assert.equal((await call('/api/market/designs')).json.items.length, 0, 'invisible tant que non validé');
+    assert.equal((await dep()).status, 400, 'même fichier refusé deux fois');
+
+    const pending = await call('/api/admin/market/designs?status=pending', { cookie });
+    assert.equal(pending.json.designs.length, 1);
+    assert.equal((await call(`/api/admin/market/designs/${marketId}/review`, { method: 'POST', csrf: true, cookie, body: { decision: 'reject' } })).status, 400, 'motif obligatoire');
+    assert.equal((await call(`/api/admin/market/designs/${marketId}/review`, { method: 'POST', csrf: true, body: { decision: 'approve' } })).status, 401, 'réservé à l’administrateur');
+    assert.equal((await call(`/api/admin/market/designs/${marketId}/review`, { method: 'POST', csrf: true, cookie, body: { decision: 'approve' } })).status, 200);
+
+    const shop = await call('/api/market/designs?q=lion');
+    assert.equal(shop.json.items.length, 1);
+    assert.equal(shop.json.items[0].priceCents, 200);
+    assert.equal(shop.json.items[0].designer, 'Jean Art');
+    const use = await call(`/api/market/designs/${marketId}/use`, { method: 'POST', csrf: true });
+    assert.equal(use.status, 200); assert.equal(use.json.id, full.json.id); assert.equal(use.json.priceCents, 200);
+
+    // devis : le prix du design s'ajoute, jamais remisé
+    const base = await call('/api/quotes', { method: 'POST', body: quoteBody() });
+    const withDesign = await call('/api/quotes', { method: 'POST', body: { ...quoteBody(), assetIds: [full.json.id] } });
+    assert.equal(withDesign.json.licenseCentsPerUnit, 200);
+    assert.equal(withDesign.json.totalCents, base.json.totalCents + 200 * withDesign.json.quantity);
+    assert.ok(withDesign.json.breakdown.some((b: Json) => String(b.label).includes('Jean Art')));
+    const byAssets = await call(`/api/market/by-assets?ids=${full.json.id},${thumb.json.id}`);
+    assert.equal(byAssets.json.designs[full.json.id].unitCents, 200);
+    assert.equal(byAssets.json.designs[thumb.json.id].unitCents, 200, 'l’aperçu est payant aussi');
+
+    // commande réelle avec ce design : prix serveur et royalties figées
+    const doc2 = addLayer(emptyDocument('tshirt', ['front', 'back']), 'front', makeImage(full.json.id, 900, 900, 150, 200, 100));
+    const d2 = await call('/api/designs', { method: 'POST', body: { productId: 'tshirt', document: doc2 } });
+    assert.equal(d2.status, 201, JSON.stringify(d2.json));
+    const prev: Record<string, string> = {};
+    for (const view of ['face', 'back']) prev[view] = (await upload({ kind: 'preview', view, designId: d2.json.id }, png(1200, 1500, { dpi: 300 }))).json.id;
+    const px = productionPixels(100, 100, 300);
+    const prod = await upload({ kind: 'production', designId: d2.json.id, zoneId: 'front', widthMm: '100', heightMm: '100', dpi: '300' }, png(px.width, px.height, { dpi: 300 }));
+    assert.equal(prod.status, 201, JSON.stringify(prod.json));
+    const body = orderBody(); body.items[0].designId = d2.json.id; body.items[0].previews = prev; body.items[0].productionAssets = [{ zoneId: 'front', assetId: prod.json.id }];
+    const ordered = await call('/api/orders', { method: 'POST', body, cookie: customerCookie, csrf: true });
+    assert.equal(ordered.status, 201, JSON.stringify(ordered.json));
+    assert.equal(ordered.json.order.items[0].unitPriceCents, UNIT + 200, 'le design s’ajoute au prix de chaque article');
+    assert.equal(ordered.json.order.totalCents, (UNIT + 200) * 2);
+
+    const before = await call('/api/designer/me', { cookie: dcookie });
+    assert.equal(before.json.balance.earned, 0, 'rien de gagné tant que la commande n’est pas confirmée');
+    assert.equal(before.json.balance.pending, 280, '400 HTG - 30 % de commission = 280 HTG');
+    assert.equal((await call(`/api/admin/orders/${ordered.json.order.id}`, { method: 'PATCH', csrf: true, cookie, body: { status: 'confirmed' } })).status, 200);
+    const after = await call('/api/designer/me', { cookie: dcookie });
+    assert.equal(after.json.balance.earned, 280);
+    assert.equal(after.json.balance.sold, 2);
+
+    const list = await call('/api/admin/market/designers', { cookie });
+    assert.equal(list.json.designers[0].dueCents, 280);
+    assert.equal((await call('/api/admin/market/payouts', { method: 'POST', csrf: true, cookie, body: { designerId: list.json.designers[0].id, amountCents: 500 } })).status, 400, 'on ne peut pas payer plus que dû');
+    assert.equal((await call('/api/admin/market/payouts', { method: 'POST', csrf: true, cookie, body: { designerId: list.json.designers[0].id, amountCents: 280, note: 'MonCash' } })).status, 201);
+    assert.equal((await call('/api/designer/me', { cookie: dcookie })).json.balance.paid, 280);
+    assert.equal((await call('/api/designer/designs', { cookie: dcookie })).json.designs[0].sold, 2);
+  });
+
   await t('fichiers locaux : signature obligatoire, expiration vérifiée', async () => {
     const up = await upload({ kind: 'source' }, png(64, 64));
     const url = new URL(up.json.url);

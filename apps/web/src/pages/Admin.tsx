@@ -12,6 +12,7 @@ import { api, type AdminOrderDetail, type AdminOrderSummary } from '../lib/api';
 import { logoutCustomer } from '../lib/auth';
 import { navigate } from '../lib/router';
 import { useTitle } from '../lib/useTitle';
+import { AdminMarket } from './AdminMarket';
 import { Container } from '../components/Layout';
 import { Badge, Button, Field, Input, Modal, Notice, Spinner, Textarea, cn } from '../components/ui';
 
@@ -198,7 +199,7 @@ export function Admin() {
   useTitle('Administration');
   const [email, setEmail] = useState<string | null>(null);
   const [checking, setChecking] = useState(true);
-  const [tab, setTab] = useState<'orders' | 'products'>('orders');
+  const [tab, setTab] = useState<'orders' | 'products' | 'designs'>('orders');
   const [stats, setStats] = useState<{ orders: number; pending: number; revenueCents: number } | null>(null);
   const [orders, setOrders] = useState<AdminOrderSummary[]>([]);
   const [products, setProducts] = useState<ProductDef[]>([]);
@@ -307,7 +308,10 @@ export function Admin() {
       <div className="mb-4 flex gap-1 rounded-2xl border border-ink-200 bg-ink-100/60 p-1">
         <button type="button" onClick={() => setTab('orders')} className={cn('min-h-9 flex-1 rounded-xl px-3 text-xs font-semibold', tab === 'orders' ? 'bg-white text-ink-950 shadow-soft' : 'text-ink-500')}>Commandes</button>
         <button type="button" onClick={() => setTab('products')} className={cn('min-h-9 flex-1 rounded-xl px-3 text-xs font-semibold', tab === 'products' ? 'bg-white text-ink-950 shadow-soft' : 'text-ink-500')}>Produits</button>
+        <button type="button" onClick={() => setTab('designs')} className={cn('min-h-9 flex-1 rounded-xl px-3 text-xs font-semibold', tab === 'designs' ? 'bg-white text-ink-950 shadow-soft' : 'text-ink-500')}>Designers</button>
       </div>
+
+      {tab === 'designs' ? <AdminMarket /> : null}
 
       {tab === 'orders' ? (
         <div>
@@ -358,7 +362,7 @@ export function Admin() {
             </div>
           )}
         </div>
-      ) : (
+      ) : tab === 'products' ? (
         <div className="space-y-3">
           {products.map(product => (
             <div key={product.id} className="rounded-2xl border border-ink-200 bg-white p-4">
@@ -391,7 +395,7 @@ export function Admin() {
             </div>
           ) : null}
         </div>
-      )}
+      ) : null}
 
       {selectedOrder ? (
         <OrderDetail id={selectedOrder} onClose={() => setSelectedOrder(null)} onStatus={status => setStatus(selectedOrder, status)} />

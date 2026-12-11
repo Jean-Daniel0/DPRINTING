@@ -9,6 +9,7 @@ import { newId, type Sql } from './db';
 import { badRequest, notFound } from './errors';
 import { assertBelongsToDesign, assetUrl, getAsset, type AssetRow } from './assets';
 import { getProduct } from './products';
+import { licensesForDocument, recordRoyalties, type DesignLicense } from './market';
 import { withPngDpi } from './png';
 import type { Storage } from './storage';
 
@@ -29,6 +30,7 @@ const tokenHash = (token: string): string => crypto.createHash('sha256').update(
 export async function createOrder(sql: Sql, storage: Storage, config: AppConfig, payload: CheckoutPayload, customerId: string): Promise<{ order: OrderRecord; accessToken: string }> {
   const items: OrderItemSnapshot[] = [];
   const usedAssetIds: string[] = [];
+  const royaltyLines: { license: DesignLicense; quantity: number }[] = [];
 
   for (const item of payload.items) {
     const design = await sql.query<{ id: string; product_id: string; document: DesignDocument }>(
@@ -51,7 +53,9 @@ export async function createOrder(sql: Sql, storage: Storage, config: AppConfig,
 
     const zones = printedZones(document, product, methodInfo.minDpi);
     if (!zones.length) throw badRequest('NO_PRINT', 'Le design ne contient aucun élément imprimable.');
+    const licenses = await licensesForDocument(sql, document);
     const pricing: QuoteResult = quote({
+      licenses: licenses.map(l => ({ label: l.designerName, unitCents: l.unitCents })),
       product,
       printMethod: item.printMethod,
       material: item.material,
@@ -106,6 +110,7 @@ export async function createOrder(sql: Sql, storage: Storage, config: AppConfig,
     }
     if (productionAssets.size !== zones.length) throw badRequest('PRODUCTION_EXTRA', 'Des fichiers de production ne correspondent à aucune zone imprimée.');
 
+    for (const license of licenses) royaltyLines.push({ license, quantity: pricing.quantity });
     items.push({
       id: newId(),
       productId: product.id,
@@ -143,6 +148,7 @@ export async function createOrder(sql: Sql, storage: Storage, config: AppConfig,
     [id, payload.customer.email.toLowerCase(), JSON.stringify(payload.customer), JSON.stringify(storedItems), JSON.stringify(totals), tokenHash(accessToken), customerId],
   );
   await sql.query('update assets set order_id = $1 where id = any($2::uuid[])', [id, usedAssetIds]);
+  await recordRoyalties(sql, config, id, royaltyLines);
 
   const row = inserted.rows[0];
   const order: OrderRecord = {

@@ -200,6 +200,11 @@ export function Studio({ id }: { id: string }) {
 
   const variants = useMemo(() => (product && color ? variantsFor(product, color.id, quantities) : []), [product, color, quantities]);
   const totalQuantity = variants.reduce((sum, v) => sum + v.quantity, 0);
+  const docAssetIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (doc) for (const z of Object.values(doc.zones)) for (const l of z.layers) if (l.type === 'image') ids.add(l.assetId);
+    return [...ids];
+  }, [doc]);
   const pricedZones = useMemo(() => (doc && product ? printedZones(doc, product, PRINT_METHODS[method].minDpi) : []), [doc, product, method]);
 
   const availability = useMemo(
@@ -266,6 +271,7 @@ export function Studio({ id }: { id: string }) {
         material,
         variants,
         zones: pricedZones.map(z => ({ zoneId: z.zoneId, widthMm: z.widthMm, heightMm: z.heightMm })),
+        assetIds: docAssetIds,
       })
         .then(result => {
           if (!alive) return;
@@ -280,7 +286,7 @@ export function Studio({ id }: { id: string }) {
         .finally(() => { if (alive) setQuoting(false); });
     }, 320);
     return () => { alive = false; window.clearTimeout(timer); };
-  }, [product, doc, color, variants, pricedZones, method, material]);
+  }, [product, doc, color, variants, pricedZones, method, material, docAssetIds]);
 
   // Les canevas de chaque zone alimentent l'aperçu sur photo (et les aperçus de commande).
   const paintPanels = useCallback((freshUrls?: Record<string, string>): boolean => {
@@ -423,6 +429,11 @@ export function Studio({ id }: { id: string }) {
     });
     commit(next);
     if (lastId) setSelectedId(lastId);
+  };
+
+  const pickMarketDesign = async (id: string) => {
+    const asset = await api.market.use(id);
+    await addImageAsset(asset, asset.name);
   };
 
   const pickClipart = async (slug: string) => {
@@ -581,9 +592,11 @@ export function Studio({ id }: { id: string }) {
         material,
         variants,
         zones: zones.map(z => ({ zoneId: z.zoneId, widthMm: z.widthMm, heightMm: z.heightMm })),
+        assetIds: docAssetIds,
       });
 
       saveDraft({
+        assetIds: docAssetIds,
         productId: product.id,
         productName: product.name,
         productModel: product.model,
@@ -949,7 +962,7 @@ export function Studio({ id }: { id: string }) {
         {inspectorPanel}
       </Modal>
 
-      <LibraryModal open={libraryOpen} onClose={() => setLibraryOpen(false)} onPick={pickClipart} clipartOn={libraryOn} onPickTemplate={addTemplate} />
+      <LibraryModal open={libraryOpen} onClose={() => setLibraryOpen(false)} onPick={pickClipart} clipartOn={libraryOn} onPickTemplate={addTemplate} onPickMarket={pickMarketDesign} />
       <TextEditor
         layer={editedTextLayer}
         onClose={() => setTextEditId(null)}

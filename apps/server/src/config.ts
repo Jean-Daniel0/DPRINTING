@@ -12,6 +12,7 @@ export type AppConfig = {
   sessionSecret: string;
   vendza: { sellerexUrl: string; apiUrl: string; clientId: string; clientSecret: string } | null;
   clipartKey: string | null;
+  marketCommissionPct: number;
   adminEmail: string;
   adminPasswordHash: string;
   webDist: string;
@@ -69,6 +70,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       : null,
     sessionSecret: env.SESSION_SECRET || 'dev-only-session-secret-change-me',
     clipartKey: env.CLIPART_API_KEY?.trim() || null,
+    marketCommissionPct: Math.min(Math.max(Number(env.MARKET_COMMISSION_PCT ?? 30) || 30, 0), 90),
     adminEmail: (env.ADMIN_EMAIL || 'admin@dprinting.local').toLowerCase(),
     // Hash de « dprinting-dev » : utilisé uniquement hors production. Voir `npm run admin:hash`.
     adminPasswordHash: env.ADMIN_PASSWORD_HASH || 'scrypt$16384$8$1$X+5395ez942RloH08PFH2Q==$EjCoyK+ythNmbN3TiNRZ8XY35lTQqdNr6HKNLOxPZv2j7enw8aOJ1e6aFDPVN7oSRG3IXoXsrsixGdgotr8Mgg==',

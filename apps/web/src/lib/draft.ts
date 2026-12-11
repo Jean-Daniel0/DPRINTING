@@ -28,6 +28,7 @@ export type OrderDraft = {
   }[];
   quotedTotalCents: number;
   quotedUnitCents: number;
+  assetIds?: string[];
   createdAt: string;
 };
 

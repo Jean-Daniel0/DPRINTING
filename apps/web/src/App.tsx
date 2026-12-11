@@ -8,6 +8,7 @@ import { Checkout } from './pages/Checkout';
 import { Track } from './pages/Track';
 import { Admin } from './pages/Admin';
 import { Account, Login, MyDesigns } from './pages/Account';
+import { DesignerSpace } from './pages/Designer';
 import { loadAuth } from './lib/auth';
 import { StudioPicker } from './pages/StudioPicker';
 import { VendorPublish } from './pages/VendorPublish';
@@ -36,6 +37,7 @@ function Router() {
   if (path === '/inscription') return <Redirect to="/connexion?mode=register" />;
   if (path === '/compte') return <Account />;
   if (path === '/mes-designs') return <MyDesigns />;
+  if (path === '/designer') return <DesignerSpace />;
   if (path === '/admin') return <Admin />;
   if (path === '/vendeur') return <Vendor />;
   if (path === '/vendeur/publier') return <VendorPublish />;

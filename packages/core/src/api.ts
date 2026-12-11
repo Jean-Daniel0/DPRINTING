@@ -20,6 +20,8 @@ export type QuotePayload = {
   material: MaterialId;
   variants: { colorId: string; sizeId: string | null; quantity: number }[];
   zones: { zoneId: string; widthMm: number; heightMm: number }[];
+  /** Fichiers images du design (permet d'ajouter le prix des designs de la boutique). */
+  assetIds?: string[];
 };
 
 export type QuoteResponse = QuoteResult & {

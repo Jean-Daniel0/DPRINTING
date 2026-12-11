@@ -43,6 +43,12 @@ export type CustomerDesignSummary = {
   orderNumber: number; orderId: string; orderStatus: OrderStatus; previewUrl: string | null;
 };
 
+export type MarketItem = { id: string; title: string; tags: string; priceCents: number; designer: string; previewUrl: string | null };
+export type DesignerBalance = { earned: number; paid: number; pending: number; sold: number };
+export type DesignerDesign = MarketItem & { status: 'pending' | 'approved' | 'rejected'; rejectReason: string | null; createdAt: string; sold: number; earnedCents: number };
+export type AdminMarketDesign = MarketItem & { status: string; createdAt: string; fullUrl: string | null };
+export type AdminDesigner = { id: string; displayName: string; payoutPhone: string; email: string; earned: number; paid: number; pending: number; sold: number; dueCents: number };
+
 export type CustomerOrderSummary = {
   id: string; number: number; status: OrderStatus; createdAt: string;
   totalCents: number; currency: 'HTG'; quantity: number; products: string;
@@ -70,6 +76,18 @@ export const api = {
   catalog: () => request<{ products: ProductDef[] }>('/api/catalog'),
   product: (id: string) => request<{ product: ProductDef }>(`/api/products/${encodeURIComponent(id)}`),
   quote: (payload: QuotePayload) => request<QuoteResponse>('/api/quotes', json(payload)),
+  market: {
+    list: (q: string, page: number) => request<{ items: MarketItem[]; page: number; hasMore: boolean }>(`/api/market/designs?q=${encodeURIComponent(q)}&page=${page}`),
+    use: (id: string) => request<{ id: string; url: string; width: number; height: number; name: string; priceCents: number }>(`/api/market/designs/${encodeURIComponent(id)}/use`, { method: 'POST' }),
+    byAssets: (ids: string[]) => request<{ designs: Record<string, { id: string; title: string; unitCents: number }> }>(`/api/market/by-assets?ids=${ids.join(',')}`),
+  },
+  designer: {
+    me: () => request<{ designer: { displayName: string; payoutPhone: string } | null; commissionPct: number; balance?: DesignerBalance }>('/api/designer/me'),
+    saveProfile: (displayName: string, payoutPhone: string) => request<{ ok: true }>('/api/designer/me', { ...json({ displayName, payoutPhone }), method: 'PUT' }),
+    designs: () => request<{ designs: DesignerDesign[]; balance: DesignerBalance; commissionPct: number }>('/api/designer/designs'),
+    create: (body: { title: string; tags: string; priceHtg: number; assetId: string; previewAssetId: string }) => request<{ id: string; status: string }>('/api/designer/designs', json(body)),
+    remove: (id: string) => request<{ ok: true }>(`/api/designer/designs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  },
   library: {
     status: () => request<{ enabled: boolean }>('/api/library/status'),
     search: (q: string, page: number) => request<{ items: { slug: string; title: string; thumb: string }[]; page: number; hasMore: boolean }>(`/api/library/search?q=${encodeURIComponent(q)}&page=${page}`),
@@ -118,6 +136,10 @@ export const api = {
     setStatus: (id: string, status: OrderStatus) =>
       request<{ ok: true }>(`/api/admin/orders/${encodeURIComponent(id)}`, { ...json({ status }), method: 'PATCH', admin: true }),
     stats: () => request<{ orders: number; pending: number; revenueCents: number }>('/api/admin/stats'),
+    marketDesigns: (status: string) => request<{ designs: AdminMarketDesign[]; commissionPct: number }>(`/api/admin/market/designs?status=${status}`),
+    reviewDesign: (id: string, decision: 'approve' | 'reject', reason = '') => request<{ ok: true }>(`/api/admin/market/designs/${encodeURIComponent(id)}/review`, { ...json({ decision, reason }), admin: true }),
+    designers: () => request<{ designers: AdminDesigner[] }>('/api/admin/market/designers'),
+    payDesigner: (designerId: string, amountCents: number, note: string) => request<{ ok: true }>('/api/admin/market/payouts', { ...json({ designerId, amountCents, note }), admin: true }),
   },
 };
 

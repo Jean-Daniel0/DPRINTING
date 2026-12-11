@@ -98,6 +98,11 @@ export function Account() {
           <p className="mt-3 text-sm font-bold">Mes designs</p>
           <p className="mt-1 text-xs text-ink-500">Retrouver vos créations déjà commandées et les refaire.</p>
         </Link>
+        <Link to="/designer" className="group rounded-3xl border border-ink-200 bg-white p-5 transition hover:border-ink-400">
+          <Palette size={20} className="text-cobalt" />
+          <p className="mt-3 text-sm font-bold">Espace designer</p>
+          <p className="mt-1 text-xs text-ink-500">Vendez vos designs et gagnez à chaque commande.</p>
+        </Link>
         <Link to="/suivi" className="group rounded-3xl border border-ink-200 bg-white p-5 transition hover:border-ink-400">
           <PackageSearch size={20} className="text-cobalt" />
           <p className="mt-3 text-sm font-bold">Suivre une commande</p>
