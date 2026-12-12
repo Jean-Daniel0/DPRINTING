@@ -31,6 +31,7 @@ export const listingSchema = z.object({
   previewColorId: z.string().min(1).max(60),
   sizeIds: z.array(z.string().min(1).max(10)).max(20),
   colorIds: z.array(z.string().min(1).max(60)).max(4).optional(),
+  colorPreviews: z.record(z.string().min(1).max(60), uuid).optional(),
   description: z.string().trim().max(1000).optional(),
   deliveryTime: z.enum(['3 à 5 jours', '5 à 7 jours', '7 à 10 jours', '10 à 14 jours']).optional(),
   previews: z.object({ face: uuid, back: uuid.optional() }).strict(),
@@ -38,7 +39,7 @@ export const listingSchema = z.object({
 }).strict();
 
 export type ListingItem = {
-  printMethod: string; material: string; previewColorId: string; colorIds?: string[]; sizeIds: string[]; description?: string; deliveryTime?: string;
+  printMethod: string; material: string; previewColorId: string; colorIds?: string[]; colorPreviews?: Record<string, string>; sizeIds: string[]; description?: string; deliveryTime?: string;
   previews: { face: string; back?: string }; production: { zoneId: string; assetId: string }[];
 };
 
@@ -105,6 +106,14 @@ export function registerVendorListings(app: Express, config: AppConfig, sql: Sql
       if (a.kind !== 'preview' || a.design_id !== body.designId || a.meta.view !== view) throw badRequest('PREVIEW', `Aperçu « ${view} » invalide.`);
     }
     if (product.views.includes('back') !== Boolean(body.previews.back)) throw badRequest('PREVIEW_MISSING', 'Il faut un aperçu pour chaque vue du produit.');
+    // Aperçus par couleur : uniquement pour les couleurs proposées, et seulement des aperçus « face » de ce design pour cette couleur.
+    const colorPreviews: Record<string, string> = {};
+    for (const [colorId, assetId] of Object.entries(body.colorPreviews ?? {})) {
+      if (!colorsOf(body).includes(colorId)) continue;
+      const a = await getAsset(sql, assetId);
+      if (a.kind !== 'preview' || a.design_id !== body.designId || a.meta.view !== 'face' || a.meta.colorId !== colorId) throw badRequest('PREVIEW', 'Aperçu de couleur invalide.');
+      colorPreviews[colorId] = assetId;
+    }
     const byZone = new Map(body.production.map(p => [p.zoneId, p.assetId]));
     if (byZone.size !== zones.length) throw badRequest('PRODUCTION', 'Un fichier de production est attendu pour chaque zone imprimée.');
     for (const z of zones) {
@@ -114,7 +123,7 @@ export function registerVendorListings(app: Express, config: AppConfig, sql: Sql
     }
 
     const item: ListingItem = {
-      printMethod: body.printMethod, material: body.material, previewColorId: body.previewColorId, colorIds: colorsOf(body),
+      printMethod: body.printMethod, material: body.material, previewColorId: body.previewColorId, colorIds: colorsOf(body), colorPreviews,
       sizeIds: body.sizeIds, previews: body.previews, production: body.production,
       description: body.description, deliveryTime: body.deliveryTime,
     };

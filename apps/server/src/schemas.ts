@@ -149,6 +149,7 @@ export const assetUploadSchema = z.object({
   kind: z.enum(['source', 'preview', 'production']),
   view: z.enum(['face', 'back']).optional(),
   zoneId: slug.optional(),
+  colorId: slug.optional(),
   widthMm: z.coerce.number().positive().max(2000).optional(),
   heightMm: z.coerce.number().positive().max(2000).optional(),
   dpi: z.coerce.number().int().min(72).max(1200).optional(),

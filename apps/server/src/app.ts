@@ -119,13 +119,14 @@ export function buildApp({ config, sql, storage }: Deps): Express {
           kind: req.query.kind ?? req.body.kind,
           view: req.body.view || undefined,
           zoneId: req.body.zoneId || undefined,
+          colorId: req.body.colorId || undefined,
           widthMm: req.body.widthMm || undefined,
           heightMm: req.body.heightMm || undefined,
           dpi: req.body.dpi || undefined,
           designId: req.body.designId || undefined,
         });
         const asset = await createAsset(sql, storage, config, {
-          kind: meta.kind, buffer: req.file!.buffer, view: meta.view, zoneId: meta.zoneId,
+          kind: meta.kind, buffer: req.file!.buffer, view: meta.view, zoneId: meta.zoneId, colorId: meta.colorId,
           widthMm: meta.widthMm, heightMm: meta.heightMm, dpi: meta.dpi, designId: meta.designId,
         });
         res.status(201).json({

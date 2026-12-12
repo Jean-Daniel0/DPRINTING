@@ -17,6 +17,8 @@ export type OrderDraft = {
   zones: PrintedZone[];
   designId: string;
   previews: Partial<Record<PreviewView, { assetId: string; url: string }>>;
+  /** Aperçus de la face dans les autres couleurs du produit (publication Vendza). */
+  colorPreviews?: Record<string, { assetId: string; url: string }>;
   production: {
     zoneId: string;
     assetId: string;

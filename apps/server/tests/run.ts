@@ -678,6 +678,10 @@ try {
     assert.equal((await sql.query<{ status: string }>('select status from vendor_listings where id = $1', [lid])).rows[0].status, 'published', 'Vendza en panne : rien ne change');
     await syncRemovedListings(sql, config, 'vendor-1', ask([]));
     assert.equal((await sql.query<{ status: string }>('select status from vendor_listings where id = $1', [lid])).rows[0].status, 'removed');
+    const cprev = await upload({ kind: 'preview', view: 'face', colorId: 'white', designId: gid }, png(1200, 1500, { dpi: 300 }));
+    assert.ok(cprev.json.id, 'aperçu par couleur accepté');
+    const badCp = await call('/api/vendor/listings', { method: 'POST', body: { ...lbase, colorPreviews: { white: prev.json.id }, priceCents: 99999 }, cookie: vendorCookie, csrf: true });
+    assert.equal(badCp.status, 400, 'un aperçu sans couleur ne peut pas servir d’aperçu de couleur');
     const noFile = await call('/api/vendor/listings', { method: 'POST', body: { ...lbase, production: [{ zoneId: 'front', assetId: prev.json.id }], priceCents: 99999 }, cookie: vendorCookie, csrf: true });
     assert.equal(noFile.status, 400);
     const list = await call('/api/vendor/listings', { cookie: vendorCookie });

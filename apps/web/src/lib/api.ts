@@ -106,6 +106,7 @@ export const api = {
     filename?: string;
     view?: PreviewView;
     zoneId?: string;
+    colorId?: string;
     widthMm?: number;
     heightMm?: number;
     dpi?: number;
@@ -115,6 +116,7 @@ export const api = {
     fd.append('kind', input.kind);
     if (input.view) fd.append('view', input.view);
     if (input.zoneId) fd.append('zoneId', input.zoneId);
+    if (input.colorId) fd.append('colorId', input.colorId);
     if (input.widthMm !== undefined) fd.append('widthMm', String(input.widthMm));
     if (input.heightMm !== undefined) fd.append('heightMm', String(input.heightMm));
     if (input.dpi !== undefined) fd.append('dpi', String(input.dpi));

@@ -560,7 +560,9 @@ export function Studio({ id }: { id: string }) {
       const production: {
         zoneId: string; assetId: string; widthMm: number; heightMm: number; widthPx: number; heightPx: number; dpi: number;
       }[] = [];
-      const total = orderViews.length + zones.length;
+      // Publication Vendza : un aperçu de la face dans chaque autre couleur, pour que l'acheteur voie la couleur qu'il choisit.
+      const otherColors = after === '/vendeur/publier' && mockupFor(product, 'face') ? product.colors.filter(c => c.id !== color.id).slice(0, 12) : [];
+      const total = orderViews.length + zones.length + otherColors.length;
       let finished = 0;
       const tick = (label: string) => { finished += 1; setPreparing({ step: label, progress: 0.3 + (finished / total) * 0.66 }); };
       setPreparing({ step: 'Envoi des aperçus et des fichiers', progress: 0.3 });
@@ -572,6 +574,12 @@ export function Studio({ id }: { id: string }) {
         const blob = await renderPreviewBlob(product, previewView, canvasesRef.current[zoneIdForView(previewView)] ?? null, 1200, 1500, color.hex);
         uploads.push(api.uploadAsset({ kind: 'preview', file: blob, filename: `apercu-${previewView}.jpg`, view: previewView, designId: saved.id })
           .then(asset => { previews[previewView] = { assetId: asset.id, url: asset.url }; tick(`Aperçu ${PREVIEW_LABELS[previewView]} envoyé`); }));
+      }
+      const colorPreviews: Record<string, { assetId: string; url: string }> = {};
+      for (const other of otherColors) {
+        const blob = await renderPreviewBlob(product, 'face', canvasesRef.current[zoneIdForView('face')] ?? null, 900, 1125, other.hex);
+        uploads.push(api.uploadAsset({ kind: 'preview', file: blob, filename: `apercu-${other.id}.jpg`, view: 'face', colorId: other.id, designId: saved.id })
+          .then(asset => { colorPreviews[other.id] = { assetId: asset.id, url: asset.url }; tick(`Aperçu ${other.name} envoyé`); }));
       }
       for (const printed of zones) {
         const rendered = await renderProductionPng(doc, product, printed, currentUrls, printed.dpi);
@@ -609,6 +617,7 @@ export function Studio({ id }: { id: string }) {
         zones,
         designId: saved.id,
         previews,
+        colorPreviews,
         production,
         quotedTotalCents: fresh.totalCents,
         quotedUnitCents: fresh.unitPriceCents,

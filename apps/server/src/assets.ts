@@ -27,6 +27,7 @@ export type UploadInput = {
   buffer: Buffer;
   view?: 'face' | 'back';
   zoneId?: string;
+  colorId?: string;
   widthMm?: number;
   heightMm?: number;
   dpi?: number;
@@ -63,7 +64,7 @@ export async function createAsset(sql: Sql, storage: Storage, config: AppConfig,
     }
     return persist(sql, storage, {
       kind, buffer, mime: info.mime, width: info.width, height: info.height, dpi: info.dpiX ? Math.round(info.dpiX) : null,
-      designId: input.designId, meta: { view: input.view },
+      designId: input.designId, meta: input.colorId ? { view: input.view, colorId: input.colorId } : { view: input.view },
     });
   }
 

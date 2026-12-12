@@ -84,6 +84,7 @@ export function VendorPublish() {
     try {
       const res = await post('/api/vendor/listings', {
         ...payload, title, priceCents: priceNum, description, deliveryTime: delivery,
+        colorPreviews: Object.fromEntries(Object.entries(draft.colorPreviews ?? {}).filter(([id]) => extraColors.includes(id)).map(([id, p]) => [id, p.assetId])),
         previews: { face: draft.previews.face?.assetId, ...(draft.previews.back ? { back: draft.previews.back.assetId } : {}) },
         production: draft.production.map(p => ({ zoneId: p.zoneId, assetId: p.assetId })),
       });
