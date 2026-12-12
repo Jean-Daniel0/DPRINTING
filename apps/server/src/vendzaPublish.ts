@@ -62,6 +62,27 @@ export async function publishToVendza(
   }
 }
 
+/** Demande à Vendza lesquels des produits publiés du vendeur existent encore ; les autres passent en « retiré ». Échec silencieux : on garde l'état précédent. */
+export async function syncRemovedListings(sql: Sql, config: AppConfig, vendorId: string, fetchFn: typeof fetch = fetch): Promise<void> {
+  const cfg = config.vendza;
+  if (!cfg) return;
+  try {
+    const { rows } = await sql.query<{ id: string }>("select id from vendor_listings where vendor_id = $1 and status = 'published' order by created_at desc limit 100", [vendorId]);
+    if (!rows.length) return;
+    const body = JSON.stringify({ listingIds: rows.map(r => r.id) });
+    const ts = String(Date.now());
+    const res = await fetchFn(`${cfg.apiUrl}/api/partner/dprinting/status`, {
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(6_000), body,
+      headers: { 'content-type': 'application/json', 'x-dprinting-timestamp': ts, 'x-dprinting-signature': signMessage(cfg.clientSecret, ts, body) },
+    });
+    if (!res.ok) return;
+    const json = (await res.json().catch(() => null)) as { existing?: unknown } | null;
+    if (!json || !Array.isArray(json.existing)) return;
+    const alive = new Set(json.existing.map(String));
+    for (const r of rows) if (!alive.has(r.id)) await sql.query("update vendor_listings set status='removed', updated_at=now() where id=$1 and status='published'", [r.id]);
+  } catch { /* Vendza injoignable : rien ne change */ }
+}
+
 /** Lien temporaire (5 min) vers un aperçu, servi par Dprinting lui-même : Vendza n'accepte que les images venant du site de Dprinting. */
 const previewSig = (secret: string, id: string, exp: number): string => crypto.createHmac('sha256', secret).update(`preview.${id}.${exp}`).digest('hex');
 export function previewLink(config: AppConfig, assetId: string, now = Date.now()): string {

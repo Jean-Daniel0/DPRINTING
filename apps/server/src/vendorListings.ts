@@ -8,7 +8,7 @@ import { badRequest, notFound } from './errors';
 import { getAsset } from './assets';
 import { getProduct } from './products';
 import { readVendor } from './vendza';
-import { publishToVendza } from './vendzaPublish';
+import { publishToVendza, syncRemovedListings } from './vendzaPublish';
 import type { Storage } from './storage';
 
 /** Commission maximale de Vendza selon le forfait (paiement standard ou MonCash) : sert à calculer le prix de vente minimum. */
@@ -134,12 +134,14 @@ export function registerVendorListings(app: Express, config: AppConfig, sql: Sql
     const { rows } = await sql.query<{ status: string }>('select status from vendor_listings where id = $1 and vendor_id = $2', [req.params.id, v.id]);
     if (!rows[0]) throw notFound('Produit introuvable.');
     if (rows[0].status === 'published') { res.json({ status: 'published' }); return; }
+    // Produit retiré de Vendza : republication = nouvelle fiche créée par Vendza avec le même design.
     const pub = await publishToVendza(sql, storage, config, String(req.params.id));
     res.json({ status: pub.status, message: pub.message });
   });
 
   app.get('/api/vendor/listings', async (req, res) => {
     const v = needVendor(req, res); if (!v) return;
+    await syncRemovedListings(sql, config, v.id);
     const { rows } = await sql.query<{ id: string; product_id: string; title: string; price_cents: number; cost_cents: number; status: string; created_at: string; last_error: string | null }>(
       'select id, product_id, title, price_cents, cost_cents, status, created_at, last_error from vendor_listings where vendor_id = $1 order by created_at desc limit 100', [v.id],
     );

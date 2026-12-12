@@ -16,7 +16,7 @@ const DTF = TSHIRT.pricing.methods.dtf!;
 const UNIT = TSHIRT.pricing.basePriceCents + DTF.baseCents + DTF.perDm2Cents;
 import { migrate, openDatabase, seedProducts } from '../src/db';
 import { packSigned } from '../src/vendza';
-import { previewLink, signMessage } from '../src/vendzaPublish';
+import { previewLink, signMessage, syncRemovedListings } from '../src/vendzaPublish';
 import { priceFloor } from '../src/vendorListings';
 import { crc32, inspectImage, withPngDpi } from '../src/png';
 import { createStorage } from '../src/storage';
@@ -669,6 +669,15 @@ try {
     assert.equal(wrongHex.status, 400); assert.equal(wrongHex.json.error.code, 'COLOR');
     const rightHex = await send({ ...msg, eventId: crypto.randomUUID(), orderId: crypto.randomUUID(), colorHex: '#f5f5f2' });
     assert.equal(rightHex.status, 201, JSON.stringify(rightHex.json));
+    // Produit supprimé sur Vendza : il passe en « retiré » ; s'il existe encore, il reste en vente.
+    await sql.query("update vendor_listings set status='published' where id = $1", [lid]);
+    const ask = (existing: string[]) => (async () => new Response(JSON.stringify({ existing }), { status: 200 })) as unknown as typeof fetch;
+    await syncRemovedListings(sql, config, 'vendor-1', ask([lid]));
+    assert.equal((await sql.query<{ status: string }>('select status from vendor_listings where id = $1', [lid])).rows[0].status, 'published');
+    await syncRemovedListings(sql, config, 'vendor-1', (async () => new Response('{}', { status: 500 })) as unknown as typeof fetch);
+    assert.equal((await sql.query<{ status: string }>('select status from vendor_listings where id = $1', [lid])).rows[0].status, 'published', 'Vendza en panne : rien ne change');
+    await syncRemovedListings(sql, config, 'vendor-1', ask([]));
+    assert.equal((await sql.query<{ status: string }>('select status from vendor_listings where id = $1', [lid])).rows[0].status, 'removed');
     const noFile = await call('/api/vendor/listings', { method: 'POST', body: { ...lbase, production: [{ zoneId: 'front', assetId: prev.json.id }], priceCents: 99999 }, cookie: vendorCookie, csrf: true });
     assert.equal(noFile.status, 400);
     const list = await call('/api/vendor/listings', { cookie: vendorCookie });

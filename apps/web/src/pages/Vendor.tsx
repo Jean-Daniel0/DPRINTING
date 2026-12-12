@@ -7,7 +7,7 @@ import { useTitle } from '../lib/useTitle';
 
 type Vendor = { id: string; shop: string | null; plan: string };
 type Listing = { id: string; title: string; priceCents: number; status: string; error?: string | null };
-const STATUS: Record<string, string> = { draft: 'Enregistré', published: 'En vente', failed: 'Échec de publication' };
+const STATUS: Record<string, string> = { draft: 'Enregistré', published: 'En vente', failed: 'Échec de publication', removed: 'Retiré de Vendza' };
 
 const ERRORS: Record<string, string> = {
   non_eligible: 'Votre compte Vendza n’est pas éligible : il faut une identité vérifiée et un forfait Pro local ou Pro national actif.',
@@ -78,7 +78,7 @@ export function Vendor() {
                       <div className="w-full">
                         {l.error ? <p className="mt-1 text-xs text-red-700">{l.error}</p> : null}
                         <button type="button" disabled={retrying === l.id} onClick={() => void retry(l.id)} className="mt-2 rounded-full border border-ink-300 px-3 py-1.5 text-xs font-bold text-ink-800 hover:border-ink-500 disabled:opacity-50">
-                          {retrying === l.id ? 'Nouvel essai…' : 'Réessayer la publication'}
+                          {retrying === l.id ? (l.status === 'removed' ? 'Publication…' : 'Nouvel essai…') : l.status === 'removed' ? 'Republier sur Vendza' : 'Réessayer la publication'}
                         </button>
                       </div>
                     ) : null}
