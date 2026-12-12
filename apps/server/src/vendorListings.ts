@@ -30,6 +30,7 @@ export const listingSchema = z.object({
   material: z.string().min(1).max(40),
   previewColorId: z.string().min(1).max(60),
   sizeIds: z.array(z.string().min(1).max(10)).max(20),
+  colorIds: z.array(z.string().min(1).max(60)).max(4).optional(),
   description: z.string().trim().max(1000).optional(),
   deliveryTime: z.enum(['3 à 5 jours', '5 à 7 jours', '7 à 10 jours', '10 à 14 jours']).optional(),
   previews: z.object({ face: uuid, back: uuid.optional() }).strict(),
@@ -37,9 +38,14 @@ export const listingSchema = z.object({
 }).strict();
 
 export type ListingItem = {
-  printMethod: string; material: string; previewColorId: string; sizeIds: string[]; description?: string; deliveryTime?: string;
+  printMethod: string; material: string; previewColorId: string; colorIds?: string[]; sizeIds: string[]; description?: string; deliveryTime?: string;
   previews: { face: string; back?: string }; production: { zoneId: string; assetId: string }[];
 };
+
+/** Couleurs proposées à la vente : la couleur de l'aperçu est toujours incluse, sans doublon. */
+export function colorsOf(body: { previewColorId: string; colorIds?: string[] }): string[] {
+  return [...new Set([body.previewColorId, ...(body.colorIds ?? [])])];
+}
 
 export function registerVendorListings(app: Express, config: AppConfig, sql: Sql, storage: Storage, csrf: (q: Request, s: Response, n: NextFunction) => void): void {
   const needVendor = (req: Request, res: Response) => {
@@ -58,17 +64,19 @@ export function registerVendorListings(app: Express, config: AppConfig, sql: Sql
     const method = PRINT_METHODS[body.printMethod as keyof typeof PRINT_METHODS];
     if (!method?.productionReady) throw badRequest('METHOD', 'Méthode d’impression non disponible.');
     if (!product.colors.some(c => c.id === body.previewColorId)) throw badRequest('PREVIEW_COLOR', 'Couleur inconnue.');
+    const colorIds = colorsOf(body);
+    if (colorIds.some(id => !product.colors.some(c => c.id === id))) throw badRequest('PREVIEW_COLOR', 'Couleur inconnue.');
     const zones = printedZones(check.document, product, method.minDpi);
     if (!zones.length) throw badRequest('NO_PRINT', 'Le design ne contient aucun élément imprimable.');
     if (body.sizeIds.some(id => !product.sizes.includes(id))) throw badRequest('SIZE', 'Taille inconnue.');
     if (product.sizes.length && !body.sizeIds.length) throw badRequest('SIZE', 'Choisissez au moins une taille.');
     const licenses = (await licensesForDocument(sql, check.document)).map(l => ({ label: l.designerName, unitCents: l.unitCents }));
-    // Le coût retenu est celui de la taille la plus chère proposée : le prix minimum couvre tous les cas.
+    // Le coût retenu est celui de la taille et de la couleur les plus chères proposées : le prix minimum couvre tous les cas.
     let unit = 0;
-    for (const sizeId of (body.sizeIds.length ? body.sizeIds : [null])) {
+    for (const colorId of colorIds) for (const sizeId of (body.sizeIds.length ? body.sizeIds : [null])) {
       const q = quote({
         product, printMethod: body.printMethod as never, material: body.material as never,
-        variants: [{ colorId: body.previewColorId, sizeId, quantity: Math.max(1, product.pricing?.minQty ?? 1) }],
+        variants: [{ colorId, sizeId, quantity: Math.max(1, product.pricing?.minQty ?? 1) }],
         zones: zones.map(z => ({ zoneId: z.zoneId, widthMm: z.widthMm, heightMm: z.heightMm })), licenses,
       });
       unit = Math.max(unit, q.unitPriceCents);
@@ -106,7 +114,7 @@ export function registerVendorListings(app: Express, config: AppConfig, sql: Sql
     }
 
     const item: ListingItem = {
-      printMethod: body.printMethod, material: body.material, previewColorId: body.previewColorId,
+      printMethod: body.printMethod, material: body.material, previewColorId: body.previewColorId, colorIds: colorsOf(body),
       sizeIds: body.sizeIds, previews: body.previews, production: body.production,
       description: body.description, deliveryTime: body.deliveryTime,
     };

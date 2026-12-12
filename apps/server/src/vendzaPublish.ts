@@ -14,7 +14,7 @@ export function signMessage(secret: string, timestamp: string, body: string): st
 
 type ListingRow = {
   id: string; vendor_id: string; title: string; price_cents: number; cost_cents: number; product_id: string;
-  item: { previews: { face: string; back?: string }; previewColorId: string; sizeIds?: string[]; description?: string; deliveryTime?: string };
+  item: { previews: { face: string; back?: string }; previewColorId: string; colorIds?: string[]; sizeIds?: string[]; description?: string; deliveryTime?: string };
 };
 
 /** Envoie le produit à Vendza : texte, prix, et liens temporaires (5 min) vers les aperçus. Le fichier d'impression ne quitte jamais Dprinting. */
@@ -36,11 +36,12 @@ export async function publishToVendza(
       previews.push({ view, url, sha256: asset.checksum });
     }
     const product = await getProduct(sql, l.product_id, true);
-    const color = product.colors.find(c => c.id === l.item.previewColorId);
+    const wanted = [...new Set([l.item.previewColorId, ...(l.item.colorIds ?? [])])];
+    const hexes = wanted.map(id => product.colors.find(c => c.id === id)?.hex).filter((h): h is string => Boolean(h));
     const body = JSON.stringify({
       eventId: crypto.randomUUID(), vendorId: l.vendor_id, listingId: l.id, title: l.title,
       priceHtg: l.price_cents, costHtg: l.cost_cents, productType: l.product_id, previews,
-      description: l.item.description ?? '', deliveryTime: l.item.deliveryTime ?? '', sizes: l.item.sizeIds ?? [], colors: color ? [color.hex] : [],
+      description: l.item.description ?? '', deliveryTime: l.item.deliveryTime ?? '', sizes: l.item.sizeIds ?? [], colors: hexes,
     });
     const ts = String(Date.now());
     const res = await fetchFn(`${cfg.apiUrl}/api/partner/dprinting/products`, {

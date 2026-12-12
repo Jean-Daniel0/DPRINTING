@@ -28,6 +28,7 @@ export function VendorPublish() {
   const [price, setPrice] = useState('');
   const [product, setProduct] = useState<ProductDef | null>(null);
   const [sizes, setSizes] = useState<string[]>([]);
+  const [extraColors, setExtraColors] = useState<string[]>([]);
   const [description, setDescription] = useState('');
   const [delivery, setDelivery] = useState<string>('5 à 7 jours');
   const [busy, setBusy] = useState(false);
@@ -35,7 +36,7 @@ export function VendorPublish() {
   const [done, setDone] = useState<{ status: string } | null>(null);
 
   const payload = draft ? {
-    designId: draft.designId, printMethod: draft.printMethod, material: draft.material, previewColorId: draft.previewColorId, sizeIds: sizes,
+    designId: draft.designId, printMethod: draft.printMethod, material: draft.material, previewColorId: draft.previewColorId, sizeIds: sizes, colorIds: extraColors,
   } : null;
   const suggestions = draft ? textsFor(draft.productId) : [];
 
@@ -52,7 +53,7 @@ export function VendorPublish() {
   useEffect(() => {
     fetch('/api/vendor/me').then(r => (r.ok ? r.json() : null)).then(d => setVendor(d?.vendor ?? null)).catch(() => setVendor(null));
   }, []);
-  const sizesKey = sizes.join(',');
+  const sizesKey = `${sizes.join(',')}|${extraColors.join(',')}`;
   useEffect(() => {
     if (!vendor || !payload || !product) return;
     if (product.sizes.length && !sizes.length) { setEstimate(null); return; }
@@ -134,6 +135,26 @@ export function VendorPublish() {
               ))}
             </div>
             {!sizes.length ? <p className="mt-1 text-xs text-red-700">Choisissez au moins une taille.</p> : null}
+          </fieldset>
+        ) : null}
+        {product && product.colors.length > 1 ? (
+          <fieldset>
+            <legend className="text-sm font-semibold">Couleurs proposées <span className="font-normal text-ink-500">(4 au maximum)</span></legend>
+            <div className="mt-2 flex flex-wrap gap-2.5">
+              {product.colors.map(c => {
+                const main = c.id === draft.previewColorId;
+                const on = main || extraColors.includes(c.id);
+                const full = !on && extraColors.length >= 3;
+                return (
+                  <label key={c.id} title={main ? `${c.name} (couleur de votre aperçu)` : c.name} className={`grid h-10 w-10 place-items-center rounded-full border-2 ${on ? 'border-ink-950' : 'border-ink-200'} ${main ? 'cursor-default' : full ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
+                    <input type="checkbox" className="sr-only" aria-label={c.name} checked={on} disabled={main || full}
+                      onChange={() => setExtraColors(cur => (cur.includes(c.id) ? cur.filter(x => x !== c.id) : [...cur, c.id]))} />
+                    <span className="h-7 w-7 rounded-full border border-ink-300" style={{ backgroundColor: c.hex }} />
+                  </label>
+                );
+              })}
+            </div>
+            <p className="mt-1 text-xs text-ink-500">L’acheteur choisira parmi ces couleurs. La photo montre la couleur de votre aperçu.</p>
           </fieldset>
         ) : null}
         <label className="block text-sm font-semibold">Délai de livraison annoncé

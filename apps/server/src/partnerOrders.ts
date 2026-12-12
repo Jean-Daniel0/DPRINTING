@@ -19,6 +19,7 @@ export const partnerOrderSchema = z.object({
   listingId: uuid,
   quantity: z.number().int().min(1).max(100),
   sizeId: z.string().min(1).max(10).nullable().optional(),
+  colorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
   customer: z.object({
     name: z.string().trim().min(1).max(120),
     phone: z.string().trim().max(40).default(''),
@@ -53,7 +54,15 @@ export async function createPartnerOrder(sql: Sql, config: AppConfig, input: z.i
   const zones = printedZones(check.document, product, method.minDpi);
   const sizeId = input.sizeId ?? null;
   if (sizeId && !product.sizes.includes(sizeId)) throw badRequest('SIZE', 'Taille inconnue.');
-  const variants = [{ colorId: listing.item.previewColorId, sizeId, quantity: input.quantity }];
+  // Couleur choisie par l'acheteur sur Vendza : elle doit faire partie des couleurs proposées à la publication.
+  const offered = [...new Set([listing.item.previewColorId, ...(listing.item.colorIds ?? [])])];
+  let colorId = listing.item.previewColorId;
+  if (input.colorHex) {
+    const found = product.colors.find(c => c.hex.toLowerCase() === input.colorHex!.toLowerCase() && offered.includes(c.id));
+    if (!found) throw badRequest('COLOR', 'Couleur non proposée pour ce produit.');
+    colorId = found.id;
+  }
+  const variants = [{ colorId, sizeId, quantity: input.quantity }];
   const licenses = await licensesForDocument(sql, check.document);
   const pricing = quote({
     licenses: licenses.map(l => ({ label: l.designerName, unitCents: l.unitCents })),
@@ -63,7 +72,7 @@ export async function createPartnerOrder(sql: Sql, config: AppConfig, input: z.i
   const byZone = new Map(listing.item.production.map(p => [p.zoneId, p.assetId]));
   const item = {
     id: newId(), productId: product.id, productName: product.name, model: product.model,
-    printMethod: listing.item.printMethod, material: listing.item.material, previewColorId: listing.item.previewColorId,
+    printMethod: listing.item.printMethod, material: listing.item.material, previewColorId: colorId,
     variants: pricing.variants, quantity: pricing.quantity, designId: listing.design_id, designDocument: check.document,
     zones: zones.map(z => ({ zoneId: z.zoneId, label: z.label, widthMm: z.widthMm, heightMm: z.heightMm, dpi: z.dpi, productionAssetId: byZone.get(z.zoneId) ?? '' })),
     previews: Object.entries(listing.item.previews).map(([view, assetId]) => ({ view, assetId })),

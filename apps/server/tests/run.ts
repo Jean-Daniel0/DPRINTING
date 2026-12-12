@@ -662,6 +662,13 @@ try {
     assert.equal(row.rows[0].status, 'confirmed');
     assert.equal(row.rows[0].items[0].quantity, 2);
     assert.match(row.rows[0].customer.notes, /ABCD2345/);
+    // Couleurs : une couleur inconnue est refusée à la publication, et la couleur choisie sur Vendza doit avoir été proposée.
+    const badColor = await call('/api/vendor/listings', { method: 'POST', body: { ...lbase, colorIds: ['rose-inconnu'], priceCents: 99999 }, cookie: vendorCookie, csrf: true });
+    assert.equal(badColor.status, 400); assert.equal(badColor.json.error.code, 'PREVIEW_COLOR');
+    const wrongHex = await send({ ...msg, eventId: crypto.randomUUID(), orderId: crypto.randomUUID(), colorHex: '#123456' });
+    assert.equal(wrongHex.status, 400); assert.equal(wrongHex.json.error.code, 'COLOR');
+    const rightHex = await send({ ...msg, eventId: crypto.randomUUID(), orderId: crypto.randomUUID(), colorHex: '#f5f5f2' });
+    assert.equal(rightHex.status, 201, JSON.stringify(rightHex.json));
     const noFile = await call('/api/vendor/listings', { method: 'POST', body: { ...lbase, production: [{ zoneId: 'front', assetId: prev.json.id }], priceCents: 99999 }, cookie: vendorCookie, csrf: true });
     assert.equal(noFile.status, 400);
     const list = await call('/api/vendor/listings', { cookie: vendorCookie });
